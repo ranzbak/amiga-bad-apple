@@ -68,7 +68,7 @@ four planes (0.06 to 0.1 M a picture less); the row loop of `src/film.c` in asse
 - `make planes` compares every picture with the film made as small: the table above.
 - `make film-aga`: the film on the left, AGA on the right, with the sound.
 - **FS-UAE, the whole film** (2026-12-31, in two runs, for the first ended at its time limit at 153 s; the second went from 150 s to the end): a picture of the screen each second beside the film's: no broken one; 49.9 pictures a second there, which says nothing about the board. F1, F10, Esc, `TIME`, no graphics card (AGA by itself), no AGA and too little chip RAM (messages, return code 10) all work;
-  the OS is back each time, the RTG version runs after it, and `Avail FLUSH` shows the same free memory after a second run. Not tried: the mouse button, for the script cannot press it, and the icon.
+  the OS is back each time, the RTG version runs after it, and `Avail FLUSH` shows the same free memory after a second run. Not tried: Ctrl-C, the mouse button, which the script cannot press, and the icon.
 
 ## The screen and the way back
 From Garden, and that from Masagin. The OS opens a screen of 320x256 in five planes with the palette and three buffers; the program copies its copper list once for each buffer with that buffer's planes, and takes the machine over: `LoadView(NULL)`, `OwnBlitter()`, `Forbid()`, own interrupts of level 2 (keys) and 6 (CIA-B: the sound's timer, and the mouse button).

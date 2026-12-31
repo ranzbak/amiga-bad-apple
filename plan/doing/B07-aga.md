@@ -12,4 +12,4 @@
 - **Speed, simulated and fitted, CPU x 1.22, 96 clocks a long to chip RAM:** half of the pictures under 1.42 M clocks, 95 % under 2.72 M, the worst 4.85 M (5515, 110.3 s). 85 % within 1/50 s, all but 19 pictures within 1/25 s, those by 7 % at most. A limit for AGA's clocks in the converter would settle them: proposed, not built. The blitter has little to take over (chip RAM is a fifth), so `BlitTest` is not needed for this.
 - **Emulator:** the whole film in two runs (0 to 153 s, 150 s to the end), a picture of the screen each second beside the film's, none broken; F1, F10, Esc; messages for no AGA and too little chip RAM; no card; free memory the same after a second run; the RTG version runs in between.
 - After merging main (B06): AGA, `NOHONIG`, the engine and "no card" once more, 5 s each.
-- Not checked: the board (no clocks, no sound, no takeover there), the mouse button, the icon, an NTSC machine.
+- Not checked: the board (no clocks, no sound, no takeover there), Ctrl-C, the mouse button, the icon, an NTSC machine.
