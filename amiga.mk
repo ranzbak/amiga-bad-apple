@@ -4,7 +4,7 @@
 # make dist DAT=file  with a data file that is made already, instead of half an hour of making it
 DAT = build/badapple.dat
 amiga: build/BadApple
-build/badapple.elf: src/amiga.c src/film.c src/engine.c src/mem.c $(HEADERS) | build
+build/badapple.elf: src/amiga.c src/film.c src/engine.c src/aga.c src/mem.c $(HEADERS) | build
 	$(CROSS)gcc $(M68K) -Wall -Wextra -Wno-parentheses -Wno-pointer-sign -Wno-volatile-register-var -Wno-array-bounds -Werror -g -flto -flto-partition=one -fwhole-program \
 	  -Wl,--emit-relocs,-Ttext=0 $(filter %.c,$^) -o $@
 build/BadApple: build/badapple.elf

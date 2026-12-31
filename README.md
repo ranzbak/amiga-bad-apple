@@ -6,8 +6,8 @@ The shadow film "Bad Apple!!" as a demo for the OpenAARS board: the outlines are
 The film, the song, and whatever is made of them (data file, module, samples, packages) are not in this repository and may not be published.
 
 ## State
-The film runs from start to end with sound in the emulator: Picasso96 at 640x480, drawn by the 3D engine, 50 pictures a second at most. **It has not been on the board yet**, so nothing is known of its speed there.
-RTG without the engine, AGA and the song as a module are to come: [plan/](plan/README.md). How it works: [docs/design.md](docs/design.md), [docs/data.md](docs/data.md) (the film as outlines), [docs/engine.md](docs/engine.md) (drawing, and what a picture costs), [docs/music.md](docs/music.md).
+The film runs from start to end with sound in the emulator: Picasso96 at 640x480, drawn by the 3D engine, 50 pictures a second at most. And on AGA at 320x240, drawn by the CPU. **Neither has been on the board yet**, so nothing is known of the speed there.
+RTG without the engine and the song as a module are to come: [plan/](plan/README.md). How it works: [docs/design.md](docs/design.md), [docs/data.md](docs/data.md) (the film as outlines), [docs/engine.md](docs/engine.md) (drawing, and what a picture costs), [docs/aga.md](docs/aga.md) (the same for AGA), [docs/music.md](docs/music.md).
 
 ## Build
 Debian or Ubuntu. The compiler for the Amiga (GCC for m68k, elf2hunk) is in the VS Code extension "Amiga C/C++" by Bartman/Abyss; the Makefile finds it in `~/.vscode/extensions`:
@@ -27,13 +27,13 @@ makes `build/badapple.zip` (14 MB): the drawer `BadApple` with the program, `bad
 
     make film
 
-makes `~/.cache/badapple/side.mp4`, the film on the left and ours on the right, and `side50.mp4`, the same at the 50 pictures a second that the board shows; ten minutes.
+makes `~/.cache/badapple/side.mp4`, the film on the left and ours on the right, and `side50.mp4`, the same at the 50 pictures a second that the board shows; ten minutes. `make film-aga` makes `~/.cache/badapple/aga/side.mp4`, with AGA's pictures on the right.
 
 `make test` takes half a minute. `make check` compares every picture with the film, a quarter of an hour. Both run the 68k code in an emulator of the CPU, a module of python:
 
     mkdir -p ~/.cache/asd-meta && python3 -m venv ~/.cache/asd-meta/venv && ~/.cache/asd-meta/venv/bin/pip install unicorn
 
-`make costs` says what each picture costs the Amiga. Its clocks come from `tools/bench/bench.sh`, which needs the simulated AP68080 core: `make -f tools/bench/bench.mk build/sim.path` in Masagin makes one, and `build/sim.path` here has to hold its path.
+`make costs` says what each picture costs the Amiga, and `make planes` how many planes AGA should have. Its clocks come from `tools/bench/bench.sh`, which needs the simulated AP68080 core: `make -f tools/bench/bench.mk build/sim.path` in Masagin makes one, and `build/sim.path` here has to hold its path.
 
 ## Run
 Unpack the zip, then a click on the icon, or in a shell
@@ -46,11 +46,13 @@ Unpack the zip, then a click on the icon, or in a shell
 | `STATS` | at the end: pictures a second for each part of the film, the slowest picture and its second, and where the time went |
 | `FROM seconds`, `TIME seconds` | where to begin, 0 to 218, and for how long |
 | `PAULA` | sound from Paula, 8 bits, also if there is AHI |
+| `AGA` | 320x240 on AGA, with the OS switched off, also if there is a graphics card |
 | `HELP` | prints the options and the keys, and ends |
 
 F1 shows or hides the pictures a second; Esc, F10, Ctrl-C or a mouse button end the film. Loading takes about half a minute on the board (an estimate).
 
 It needs an FPU (68080), the board's 3D engine, Picasso96 with a 640x480 mode of 16 bits, and 50 MB of memory. Sound goes through AHI (Toccata), 16 bits; without AHI, or with less memory (20 MB do), Paula plays. The OS stays alive.
+On AGA it needs an FPU, 20 MB of memory, 200 KB of chip RAM and a PAL screen; the sound comes from Paula, and the OS is off until the film ends. Without a card, or without the 3D engine, the program takes AGA by itself.
 
 The picture jumps between black and white, at times quickly. Counted in the film: the whole picture's brightness goes there and back at most twice in a second, so it is no strobe.
 

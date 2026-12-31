@@ -1,6 +1,7 @@
 #!/bin/bash
 # bench.sh 600,2915 : the CPU's part of these pictures (of the data file, 50 a second), simulated on an AP68080 in RTL, clocks for each beside what the PC says they should give. Some seconds to half a minute a picture.
 # Needs build/sim.path, the simulator's path (Masagin's tools/bench/bench.mk makes one). ACK: clocks before the first beat of the memory (28, as on the board).
+# AGA=1: the pictures for AGA, only warm, without the way to chip RAM: aga.c.
 # WARM=1: only warm. PROFILE=1: where the clocks go, instead, warm; FUNCS: functions to show line by line. After Garden's (e242b08)
 set -e -o pipefail
 cd "$(dirname "$0")/../.."
@@ -8,8 +9,9 @@ T=$(ls -d ~/.vscode/extensions/bartmanabyss.amiga-debug-*/bin/linux/opt/bin | ta
 sim=$(cat build/sim.path) dat=${DAT:-build/badapple.dat} d=$PWD/build/bench
 mkdir -p "$d"; export TMPDIR=$d
 size="-DDATSIZE=$(stat -c %s $dat) -DNO_ENGINE -DONLY_WARM=$([ "$PROFILE$WARM" ] && echo 1 || echo 0)"
-main="tools/bench/main.c src/film.c"
-gcc -O2 -DHOST "-DPICTURES=$1" $size -Wno-parentheses $main tools/honig/model.c -lm -o "$d/host"
+main="tools/bench/main.c src/film.c" model=tools/honig/model.c
+[ -z "$AGA" ] || main=tools/bench/aga.c model=
+gcc -O2 -DHOST "-DPICTURES=$1" $size -Wno-parentheses $main $model -lm -o "$d/host"
 "$d/host" $dat > "$d/names"
 # as the Makefile does it for the program
 ${T}gcc $(make -s flags) -g -flto -flto-partition=one -fwhole-program "-DPICTURES=$1" $size -w -Wl,--defsym=OFF=0,-T,tools/bench/ld.x $main src/mem.c -o "$d/elf" 2>&1 | { grep -v RWX || true; }
