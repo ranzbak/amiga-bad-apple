@@ -17,11 +17,12 @@ INLINE int span_step(Span s) { return s >> 16 & 127 ? (s16)s : 0; }
 INLINE int span_grey(Span s) { return s >> 16 & 0xff80; }
 
 enum { FILM_RATE = 50,                  /* pictures a second in the file */
-	FILM_MEMORY = 224 << 10,        /* bytes that film_open() wants, on a multiple of 16: any memory */
-	MOSTSPANS = 24576 };            /* of a picture */
+	FILM_MEMORY = 104 << 10,        /* bytes that film_open() wants, on a multiple of 16: any memory */
+	FEWSPANS = 4096 };              /* as many as stay in the CPU's cache: more of them come in parts */
 int film_open(const void *dat, u32 size, void *memory);    /* gives how many pictures there are; 0: this is not the file, or another version of it */
-/* Works out the spans of picture number 0 to the last; they need not come in order. Row y has span[row[y]] to span[row[y + 1] - 1]. black, white: their greys, 8.8 bits. What a broken file has is wrong pictures, but always whole rows */
-void film_picture(int number, int black, int white, Span span[MOSTSPANS], u16 row[H + 1]);
+/* Works out picture number 0 to the last; they need not come in order. draw() gets it from top to bottom, some rows at a time, the last ones of all pictures in the last call: rows from to to - 1.
+   Row y has span[row[y]] to span[row[y + 1] - 1], as long as draw() runs; the last call's stay. black, white: their greys, 8.8 bits. What a broken file has is wrong pictures, but always whole rows */
+void film_picture(int number, int black, int white, Span span[FEWSPANS], u16 row[H + 1], void draw(int from, int to));
 
 #ifdef HOST                             /* what a picture asks of the CPU: tools/costs.py makes clocks of it */
 enum { C_CORNERS, C_LINES, C_RAMPS, C_MOVES, C_SPANS, COUNTS };

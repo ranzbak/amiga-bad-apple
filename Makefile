@@ -54,6 +54,26 @@ build/render68k.elf: src/film.c src/engine.c $(HEADERS) | build
 build/engine.so: $(PLAY) $(HEADERS) | build
 	gcc -O2 -DHOST -w -shared -fPIC -o $@ $(PLAY) -lm
 
+film: build/play build/badapple.dat $(GREY)
+	$(PYTHON) tools/side.py $^ $(FILM) $(SIDE) 60
+	$(PYTHON) tools/side.py $^ $(FILM) $(SIDE50) 50
+
+build/broken_test: tests/broken_test.c src/film.c src/film.h src/format.h | build
+	gcc -g -O1 -fsanitize=address,undefined -fno-sanitize=shift,signed-integer-overflow -fno-sanitize-recover -DHOST -Wall -Wextra -Wno-parentheses -o $@ $(filter %.c,$^)
+test: build/broken_test build/play_san build/play build/render68k.elf build/engine.so build/badapple.dat $(GREY)
+	nice -n 19 build/broken_test build/badapple.dat
+	nice -n 19 build/play_san build/badapple.dat 0 157 70 costs > /dev/null
+	nice -n 19 build/play_san build/badapple.dat 0 157 70 half > /dev/null
+	nice -n 19 $(UNICORN) tools/enginecheck.py build/render68k.elf build/engine.so build/badapple.dat 0 397
+	$(PYTHON) tools/check.py build/play build/badapple.dat $(GREY) 50
+
+check: test
+	nice -n 19 $(UNICORN) tools/enginecheck.py build/render68k.elf build/engine.so build/badapple.dat 0 37
+	$(PYTHON) tools/check.py build/play build/badapple.dat $(GREY)
+
+costs: build/play build/badapple.dat tools/bench/clocks.txt
+	$(PYTHON) tools/costs.py $^
+
 build:
 	mkdir -p $@
 

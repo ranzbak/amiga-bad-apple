@@ -4,18 +4,22 @@
 
 enum { LUNIT = 1 + HALF, UNIT = 1 << LUNIT,     /* the file's steps in a pixel */
 	LOOK2 = 8,                              /* the longest code of the small tables */
-	MOSTLINES = 8192, MOSTACTIVE = 512 };
+	MOSTPOINTS = 8192, MOSTLINES = 1024, MOSTACTIVE = 512 };
+
+/* The outlines as they come from the file: from each point to the one after it goes a straight piece, but where step is 0. next: the next one whose piece begins in the same row, 0: none.
+   All of them have to stay in the CPU's cache, for the rows take them in another order: so their rows are worked out when they begin */
+typedef struct { s16 x, y; u16 next; u8 step, soft; } Point;
 
 /* Rows of a straight piece of an outline. In each the grey rises by v over w pixels from x on, and x goes on by dx a row */
-typedef struct { int x, dx; int w, s; s16 v, rows; u16 next; } Line;     /* x, dx: 16.16; w: 24.8; s: what a pixel adds, 8.8; v: 1/UNIT steps of grey; next: the next one that begins in the same row */
+typedef struct { int x, dx, w, s, v; u16 rows, next; } Line;      /* x, dx: 16.16; w: 24.8; s: what a pixel adds; v, s: greys of 8.8; next: the next one that begins in the same row, or that is free */
 typedef struct { u8 length, across, down, turns; } Corner;              /* across, down: classes; turns: bit 0, 1: the other way than before; or 4: end, 5: close */
 typedef struct { u8 length, value; } Code;
-typedef struct { Corner corner[1 << LOOK]; Code start[1 << LOOK2], step[1 << LOOK2], soft[1 << LOOK2]; Line line[MOSTLINES]; } Memory;
+typedef struct { Corner corner[1 << LOOK]; Code start[1 << LOOK2], step[1 << LOOK2], soft[1 << LOOK2]; Point point[MOSTPOINTS + 1]; Line line[MOSTLINES]; } Memory;
 _Static_assert(sizeof(Memory) <= FILM_MEMORY, "FILM_MEMORY");
 
 static const u8 *film; static u32 film_size; static int film_pictures;
 static Memory *mem;
-static u16 first_line[H]; static int nlines;
+static u16 first_point[H + 1], first_line[H + 1]; static int npoints, nlines, free_line;
 #ifdef HOST
 int film_counts[COUNTS];
 #endif
@@ -71,18 +75,19 @@ static int grey_of_unit;                        /* of 1/UNIT step, 8.8 */
 /* some rows from row on, in each of which the outline goes on by dx, and up or down by h units: its middle there is at x */
 INLINE void add_line(int row, int rows, int x, int dx, int wide, int h, int step, int soft)
 {
-	Line *const l = mem->line + nlines; const int w = (wide >> 8) + soft, v = step * h;
-	if (nlines == MOSTLINES) return;
+	const int w = (wide >> 8) + soft, v = step * h * grey_of_unit, i = free_line ? free_line : nlines < MOSTLINES ? ++nlines : 0; Line *const l = mem->line + i - 1;
+	if (!i) return;
+	if (free_line) free_line = l->next;
+	COUNT(C_LINES, 1);
 	l->x = x - (w << 7); l->dx = dx; l->w = w; l->v = v; l->rows = rows;
-	l->s = v * grey_of_unit * 256 / w;
-	l->next = first_line[row]; first_line[row] = ++nlines;
+	l->s = v * 256 / w;
+	l->next = first_line[row]; first_line[row] = i;
 }
 /* a straight piece; all in units, ya < yb */
 INLINE void add_piece(int xa, int ya, int xb, int yb, int step, int soft)
 {
 	const int slope = (xb - xa) * (1 << 16) / (yb - ya), across = slope < 0 ? -slope : slope, end = yb >> LUNIT, top = ya & UNIT - 1, bottom = yb & UNIT - 1;
 	int row = ya >> LUNIT, x = xa << 16 - LUNIT;
-	COUNT(C_CORNERS, 1);
 	if (row == end) { const int h = yb - ya; add_line(row, 1, xa + xb << 15 - LUNIT, 0, across * h >> LUNIT, h, step, soft); return; }
 	if (top) {
 		const int h = UNIT - top;
@@ -96,8 +101,9 @@ INLINE int number(u32 b, int class) { return (int)((b >> 1 | 0x80000000) >> 1 >>
 static int read_outlines(u32 number_)
 {
 	const u32 end = film_size * 8 - 64;
-	u32 at = u4(film + u4(film + 8) + 4 * number_); int x = 0, y = 0, down_to = 0, left, right_to_left = 0, down_to_up = 0;
+	u32 at = u4(film + u4(film + 8) + 4 * number_); int x = 0, y = 0, down_to = 0, left, right_to_left = 0, down_to_up = 0; Point *p;
 	if (at >= film_size - 8) return 0;
+	p = mem->point + 1; npoints = 1;
 	at *= 8; left = bits(at) >> 27; at += 5;
 	for (;;) {
 		u32 b = bits(at); const Code start = mem->start[b >> 32 - LOOK2]; Code c; int step, soft, x0, y0;
@@ -111,8 +117,10 @@ static int read_outlines(u32 number_)
 		}
 		b = bits(at);
 		c = mem->step[b >> 32 - LOOK2]; b <<= c.length; at += c.length; step = c.value;
-		c = mem->soft[b >> 32 - LOOK2]; at += c.length; soft = softs[c.value] >> HALF;
+		c = mem->soft[b >> 32 - LOOK2]; at += c.length; soft = c.value;
 		x0 = x; y0 = y;
+#define POINT() do { p->x = x; p->y = y; p->step = 0; if (npoints == MOSTPOINTS) return left; } while (0)
+		POINT();
 		for (;;) {
 			const Corner k = mem->corner[(b = bits(at)) >> 32 - LOOK]; int xb, yb;
 			at += k.length;
@@ -126,80 +134,117 @@ static int read_outlines(u32 number_)
 				yb = y + (number(b, k.down) ^ down_to_up) - down_to_up; if (k.down) at += k.down - 1;
 				if ((u32)(xb + LEFT) > WIDE || (u32)yb > 960) return left;
 			}
-			if (yb > y) add_piece(x, y, xb, yb, step, soft);
-			else if (yb < y) add_piece(xb, yb, x, y, -step, soft);
-			x = xb; y = yb;
+			if (yb != y) { const int row = (yb < y ? yb : y) >> LUNIT; p->step = step; p->soft = soft; p->next = first_point[row]; first_point[row] = npoints; COUNT(C_CORNERS, 1); }
+			p++; npoints++; x = xb; y = yb;
+			POINT();
 			if (k.turns >= 4) break;
 		}
+		p++; npoints++;
 		if (at > end) break;
 	}
 	return left;
 }
 
 /* ------------------------------------------------------------------ rows */
-enum { SAME = 3 << 8 };                         /* greys that are as good as the same */
-void film_picture(int number_, int black, int white, Span span[MOSTSPANS], u16 row[H + 1])
-{
-	const Line *active[MOSTACTIVE]; struct { int x, s, v; } end[MOSTACTIVE];
-	Span *s = span; Span *const last = span + MOSTSPANS - W;
-	int y, nactive = 0, left;
-	for (y = 0; y < H; y++) first_line[y] = 0;
-	nlines = 0; grey_of_unit = (white - black) / (31 * UNIT);
-	left = number_ < 0 || number_ >= film_pictures ? 0 : read_outlines(number_) * UNIT;
-	COUNT(C_LINES, nlines);
-	for (y = 0; y < H; y++) {
-		int i, kept = 0, nend = 0;
-		int p = 0, n = 0, was = 0, change = 0;          /* the next pixel; the span that is not written yet */
-		int x = 0, v = left, grey = black + left * grey_of_unit, slope = 0;       /* x: 24.8, how far the row is worked out; the grey there */
-		row[y] = s - span;
-		if (s > last) { *s++ = (u32)black << 16 & 0xff800000 | W; continue; }
-#define PUT() (*s++ = change && n < 128 ? (u32)was << 16 & 0xff800000 | n << 16 | change & 0xffff : (u32)was << 16 & 0xff800000 | n)
-#define GO(to) do { \
-			const int to_ = (to); int k = (to_ + 127 >> 8) - p; \
-			if (k > 0) { \
-				int a = grey + (slope * ((p << 8) + 128 - x) >> 8), step = slope; \
-				if (k > W - p) k = W - p; \
-				if (n && !change && !step && a - was < SAME && was - a < SAME) n += k; \
-				else if (n == 1 && k == 1) { change = a - was; n = 2; }        /* any two pixels are even */ \
-				else if (k) { \
-					if (n) PUT(); \
-					for (; k > 127 && step; k -= 127, a += 127 * step, p += 127) { was = a; n = 127; change = step; PUT(); } \
-					was = a; n = k; change = k > 1 ? step : 0; \
-				} \
-				p += k; \
+/* From pixel x on the grey is more, and each pixel adds s more than before. A ramp is two of these, so it does not matter how ramps lie over each other */
+typedef struct { int x, more, s; } Event;
+/* n pixels from this grey on */
+#define PUT(n_) do { \
+		int k = (n_), g = grey; const int next = g + (step ? k * step : 0), last = next - step; \
+		if (__builtin_expect((u32)(g | last - 128 | last + 127) >> 16, 0)) s = put_cut(s, k, g, last), single = 0;      /* ramps over each other may leave the greys that there are: tools/vector.c counts on this. 128: the span has the grey but for up to that */ \
+		else if (k == 1) {                      /* any two pixels are even */ \
+			if (single) { s[-1] = s[-1] & 0xff800000 | 2 << 16 | g - single & 0xffff; single = 0; } \
+			else { *s++ = (u32)g << 16 & 0xff800000 | 1; single = g; } \
+		} else { \
+			single = 0; \
+			if (step) { \
+				for (; k > 127; k -= 127) { *s++ = (u32)g << 16 & 0xff800000 | 127 << 16 | step & 0xffff; g += 127 * step; } \
+				k = k << 16 | step & 0xffff; \
 			} \
-			grey += slope * (to_ - x) >> 8; x = to_; \
-		} while (0)
-#define END_FIRST() do { \
-			GO(end[0].x); slope -= end[0].s; v += end[0].v; \
-			for (nend--, i_ = 0; i_ < nend; i_++) end[i_] = end[i_ + 1]; \
-			if (!nend) { slope = 0; grey = black + v * grey_of_unit; } \
-		} while (0)
+			*s++ = (u32)g << 16 & 0xff800000 | k; \
+		} \
+		grey = next; \
+	} while (0)
+static __attribute__((noinline)) Span *put_cut(Span *s, int n, int grey, int last)
+{
+	int step;
+	grey = grey < 128 ? 128 : grey > 0xff80 ? 0xff80 : grey; last = last < 128 ? 128 : last > 0xff80 ? 0xff80 : last;
+	step = n > 1 ? (last - grey) / (n - 1) : 0;
+	for (; n > 127; n -= 127, grey += 127 * step) *s++ = (u32)grey << 16 & 0xff800000 | (step ? 127 << 16 | step & 0xffff : 127);
+	*s++ = (u32)grey << 16 & 0xff800000 | (step ? n << 16 | step & 0xffff : n);
+	return s;
+}
+/* puts it where it belongs, from left to right; most often that is the end */
+#define ADD_EVENT(x_, more_, s_) do { \
+		const int at = (x_); Event *k = ++last; \
+		for (; __builtin_expect(k[-1].x > at, 0); k--) { *k = k[-1]; COUNT(C_MOVES, 1); } \
+		k->x = at; k->more = (more_); k->s = (s_); \
+	} while (0)
+void film_picture(int number_, int black, int white, Span span[FEWSPANS], u16 row[H + 1], void draw(int from, int to))
+{
+	static Line *orders[2][MOSTACTIVE + 2], *fresh[MOSTACTIVE + 2]; static Event events[2 * MOSTACTIVE + 2];     /* orders: from left to right, for this row and for the next one, by turns */
+	static Line before = { -0x7fffffff, 0, 0, 0, 0, 0, 0 }, after = { 0x7fffffff, 0, 0, 0, 0, 0, 0 };
+	Span *s = span; const Span *const full = span + FEWSPANS - W;
+	int y, left, nactive = 0, from = 0;
+	for (y = 0; y <= H; y++) first_line[y] = first_point[y] = 0;
+	nlines = free_line = 0; grey_of_unit = (white - black) / (31 * UNIT);
+	left = number_ < 0 || number_ >= film_pictures ? 0 : read_outlines(number_) * UNIT;
+	left = black + left * grey_of_unit;
+	orders[0][0] = orders[1][0] = fresh[0] = &before; orders[0][1] = &after; events[0].x = -1;
+	for (y = 0; y < H; y++) {
+		Line **new = fresh + 1, **end_new = new, **a = orders[y & 1] + 1, **kept = orders[~y & 1] + 1, *next_old, *next_new;
+		Event *last = events; int i;
+		if (s > full) { row[y] = s - span; COUNT(C_SPANS, s - span); draw(from, y); from = y; s = span; }
+		row[y] = s - span;
+		for (i = first_point[y]; i; ) {
+			const Point *const a = mem->point + i, *const b = a + 1; const int soft = softs[a->soft] >> HALF;
+			i = a->next;
+			if (a->y < b->y) add_piece(a->x, a->y, b->x, b->y, a->step, soft); else add_piece(b->x, b->y, a->x, a->y, -a->step, soft);
+		}
 		for (i = first_line[y]; i; ) {
-			const Line *const l = mem->line + i - 1; int k = nactive;
+			Line *const l = mem->line + i - 1, **k = end_new;
 			i = l->next;
 			if (nactive == MOSTACTIVE) continue;
-			for (nactive++; k && active[k - 1]->x > l->x; k--) active[k] = active[k - 1];
-			active[k] = l; COUNT(C_MOVES, nactive - 1 - k);
+			for (nactive++, end_new++; k[-1]->x > l->x; k--) { *k = k[-1]; COUNT(C_MOVES, 1); }
+			*k = l;
 		}
+		*end_new = &after;
 		COUNT(C_RAMPS, nactive);
-		for (i = 0; i < nactive; i++) {
-			Line *const l = (Line *)active[i]; const int from = l->x >> 8, to = from + l->w; int i_, k;
-			while (nend && end[0].x <= from) END_FIRST();
-			GO(from);
-			slope += l->s;
-			for (k = nend++; k && end[k - 1].x > to; k--) end[k] = end[k - 1];
-			end[k].x = to; end[k].s = l->s; end[k].v = l->v;
-			if (--l->rows) {
-				const int at = l->x += l->dx;
-				for (k = kept++; k && active[k - 1]->x > at; k--) active[k] = active[k - 1];
-				active[k] = l; COUNT(C_MOVES, kept - 1 - k);
+		/* two loops: one would have more in hand than a 68k has registers */
+		next_old = *a++; next_new = *new++;
+		{
+			int right = before.x, new_x = next_new->x;
+			for (i = nactive; i--; ) {
+				Line *l = next_old; int x = l->x, first, end, begin;
+				if (__builtin_expect(x <= new_x, 1)) next_old = *a++; else { l = next_new; x = new_x; next_new = *new++; new_x = next_new->x; }
+				begin = x >> 8; end = begin + l->w + 127 >> 8; first = begin + 127 >> 8;
+				if (first < W) {
+					if (first < 0) first = 0;
+					if (end > first) {
+						const int step = l->s, more = step * ((first << 8) + 128 - begin) >> 8;
+						ADD_EVENT(first, more, step);
+						if (end < W) ADD_EVENT(end, l->v - more - step * (end - first), -step);
+					} else ADD_EVENT(first, l->v, 0);
+				}
+				if (--l->rows) {
+					l->x = x += l->dx;
+					if (__builtin_expect(x >= right, 1)) { *kept++ = l; right = x; }
+					else { Line **k = kept++; for (; k[-1]->x > x; k--) { *k = k[-1]; COUNT(C_MOVES, 1); } *k = l; }
+				} else { nactive--; l->next = free_line; free_line = l - mem->line + 1; }
+			}
+			*kept = &after;
+		}
+		last[1].x = W;
+		{
+			const Event *e = events + 1; int at = 0, grey = left, step = 0, single = 0;
+			for (; ; e++) {
+				const int n = e->x - at;
+				if (n) { at += n; PUT(n); }
+				if (at == W) break;
+				grey += e->more; step += e->s;
 			}
 		}
-		nactive = kept;
-		{ int i_; while (nend) END_FIRST(); }
-		GO(W << 8);
-		PUT();
 	}
 	row[H] = s - span; COUNT(C_SPANS, s - span);
+	draw(from, H);
 }

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 T=$(ls -d ~/.vscode/extensions/bartmanabyss.amiga-debug-*/bin/linux/opt/bin | tail -1)/m68k-amiga-elf-
 sim=$(cat build/sim.path) dat=${DAT:-build/badapple.dat} d=$PWD/build/bench
 mkdir -p "$d"; export TMPDIR=$d
-size="-DDATSIZE=$(stat -c %s $dat) -DONLY_WARM=$([ "$PROFILE$WARM" ] && echo 1 || echo 0)"
+size="-DDATSIZE=$(stat -c %s $dat) -DNO_ENGINE -DONLY_WARM=$([ "$PROFILE$WARM" ] && echo 1 || echo 0)"
 main="tools/bench/main.c src/film.c"
 gcc -O2 -DHOST "-DPICTURES=$1" $size -Wno-parentheses $main tools/honig/model.c -lm -o "$d/host"
 "$d/host" $dat > "$d/names"

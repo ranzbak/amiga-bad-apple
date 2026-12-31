@@ -1,5 +1,5 @@
 /* vector film.gray first count step > outlines : pictures of 640x480 bytes of grey, 60 a second, as outlines between areas of one grey, docs/data.md. -DLOOK_AT: also the pictures, film and ours side by side, into look.gray. first, step: in the pictures of the data file, 50 a second; each is the nearest one of the film.
-   What a corner may cost: BITS squared greys for each bit that it takes in the file */
+   What a corner may cost: BITS squared greys for each bit that it takes in the file. And a picture that would take the Amiga too long is made again with more BITS */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,8 +7,11 @@
 #include "../src/film.h"
 #include "../src/format.h"
 
+enum { GLOW = 99 * FILM_RATE, GLOW_END = 111 * FILM_RATE };     /* the moon: its glow stands there for seconds, so that its steps would be seen */
+/* Millions of the Amiga's clocks for a picture, estimated, tools/costs.py has better ones: a picture ought to stay below SMOOTH, 1/50 s, if up to WORTH times the BITS do it; and has to stay below MOST, 1/25 s. Both with some room */
+static const float SMOOTH = 2.2f, MOST = 4.3f, WORTH = 2.3f;
 enum { N = W * H, MOSTPOINTS = 4 * N, MOSTCORNERS = 65536, MOSTCHAINS = 16384 };
-static float BITS = 1500;
+static float BITS;
 #define CORNER (12 * BITS)              /* about what a corner takes, an outline without its corners, and a pixel more of outline */
 #define OUTLINE (24 * BITS)
 #define LENGTH (1.2f * BITS)
@@ -85,7 +88,8 @@ static Corner corner[MOSTCORNERS]; static int ncorners;
 static int at[4 * MOSTCORNERS], nat;    /* corner numbers */
 static Chain chain[MOSTCHAINS]; static int nchains;
 static int level[N];                    /* of an area, 0 to 31 */
-static float left_of[N];                /* the film less what is drawn: both 0 to 255 */
+static float drawn[N];                  /* what is there so far, 0 to 255, but the player cuts off what is less or more */
+static float square_off(float now, float film) { const float d = film - (now < 0 ? 0 : now > 255 ? 255 : now); return d * d; }
 enum { OUTSIDE = -2, BASE = -1 };
 static int base;
 static int level_of(int a) { return a == BASE ? base : level[a]; }
@@ -121,12 +125,14 @@ static void draw(Corner p, Corner q, float grey, int soft)
 /* gives how much less the squared error is with the change, and keeps or drops it */
 static float end_(int keep)
 {
-	double less = 0; int y, x;
+	float less = 0; int y, x;
 	for (y = top; y <= bottom; y++) {
-		float v = 0;
-		for (x = low[y]; x < high[y]; x++) { float c, r; v += from_here[y][x]; c = v + change[y][x]; r = left_of[y * W + x]; less += c * (2 * r - c); if (keep) left_of[y * W + x] = r - c; from_here[y][x] = change[y][x] = 0; }
-		v += from_here[y][x]; from_here[y][x] = 0;
-		if (fabsf(v) > .01f) for (; x < W; x++) { const float r = left_of[y * W + x]; less += v * (2 * r - v); if (keep) left_of[y * W + x] = r - v; }
+		float v = 0, by[W]; const int from = low[y]; int to = high[y]; float *const now = drawn + y * W; const u8 *const f = film + y * W;
+		for (x = from; x < to; x++) { v += from_here[y][x]; by[x] = v + change[y][x]; from_here[y][x] = change[y][x] = 0; }
+		v += from_here[y][to]; from_here[y][to] = 0;
+		if (fabsf(v) > .01f) for (; to < W; to++) by[to] = v;
+		for (x = from; x < to; x++) less += square_off(now[x], f[x]) - square_off(now[x] + by[x], f[x]);
+		if (keep) for (x = from; x < to; x++) now[x] += by[x];
 	}
 	begin();
 	return less;
@@ -308,27 +314,41 @@ static void find_levels(void)
 
 /* ------------------------------------------------------------------ */
 static void put(int v) { putchar(v >> 8 & 255); putchar(v & 255); }
+/* film[] as outlines; gives the clocks */
+static float outlines(void)
+{
+	int x, y, d, i, c, n, rows = 0, corners = 0;
+	sharpen(); make_areas();
+	for (i = 0; i < N; i++) if (area[i] == i) level[i] = lrint(sum[i] / size[i] * 31 / 255);
+	{ int on[32] = { 0 }; for (y = 0; y < H; y++) on[level[area[y * W]]]++; for (base = i = 0; i < 32; i++) if (on[i] > on[base]) base = i; }
+	memset(walked, 0, sizeof walked); memset(corner_of, -1, sizeof corner_of); ncorners = nat = nchains = 0; begin();
+	for (y = 0; y <= H; y++) for (x = 0; x <= W; x++) { int a, b; n = edges(x, y); if (n && n != 2) for (d = 0; d < 4; d++) if (edge(x, y, d, &a, &b) && !*mark(x, y, d)) walk(x, y, d, 0); }
+	for (y = 0; y <= H; y++) for (x = 0; x <= W; x++) { int a, b; for (d = 0; d < 2; d++) if (edge(x, y, d, &a, &b) && !*mark(x, y, d)) walk(x, y, d, 1); }
+	for (i = 0; i < N; i++) drawn[i] = base * (255 / 31.f);
+	for (c = 0; c < nchains; c++) draw_chain(chain + c, grey_of(chain + c), chain[c].soft);
+	end_(1);
+	for (i = 0; i < 3; i++) { find_softs(); find_levels(); find_uses(); move_corners(); if (!drop_corners() && i) break; }
+	find_uses(); move_corners();
+	for (c = 0; c < nchains; c++) if (level_of(chain[c].a) != level_of(chain[c].b)) for (i = 0; i + 1 < chain[c].n; i++) {
+		const int p = corner[at[chain[c].first + i]].y, q = corner[at[chain[c].first + i + 1]].y;
+		if (p != q) rows += ((p > q ? p : q) + 1 >> 1) - ((p < q ? p : q) >> 1), corners++;
+	}
+	return .475f + 315e-6f * rows + 853e-6f * corners;      /* within 3 % of tools/costs.py for the dear ones */
+}
 int main(int argc, char **v)
 {
-	FILE *const f = argc > 4 ? fopen(v[1], "rb") : NULL; int p, x, y, d, i, c;
-	double all = 0; long corners = 0, chains = 0;
+	FILE *const f = argc > 4 ? fopen(v[1], "rb") : NULL; int p, i, c;
+	double all = 0; long corners = 0, chains = 0; int coarser = 0;
 	if (!f) return fprintf(stderr, "vector film.gray first count step\n"), 1;
-	if (getenv("BITS")) BITS = atof(getenv("BITS"));
 	for (p = 0; p < atoi(v[3]); p++) {
-		double e = 0; int n = 0;
-		const long picture = lrint((atoi(v[2]) + p * atoi(v[4])) * 60. / FILM_RATE);
+		double e = 0; int n = 0; float fine, clocks; const int number = atoi(v[2]) + p * atoi(v[4]);
+		const long picture = lrint(number * 60. / FILM_RATE);
+		BITS = getenv("BITS") ? atof(getenv("BITS")) : number >= GLOW && number < GLOW_END ? 200 : 1500;
 		if (fseek(f, picture * N, SEEK_SET) || fread(film, 1, N, f) != N) memset(film, 0, N);
-		sharpen(); make_areas();
-		for (i = 0; i < N; i++) if (area[i] == i) level[i] = lrint(sum[i] / size[i] * 31 / 255);
-		{ int on[32] = { 0 }; for (y = 0; y < H; y++) on[level[area[y * W]]]++; for (base = i = 0; i < 32; i++) if (on[i] > on[base]) base = i; }
-		memset(walked, 0, sizeof walked); memset(corner_of, -1, sizeof corner_of); ncorners = nat = nchains = 0; begin();
-		for (y = 0; y <= H; y++) for (x = 0; x <= W; x++) { int a, b; n = edges(x, y); if (n && n != 2) for (d = 0; d < 4; d++) if (edge(x, y, d, &a, &b) && !*mark(x, y, d)) walk(x, y, d, 0); }
-		for (y = 0; y <= H; y++) for (x = 0; x <= W; x++) { int a, b; for (d = 0; d < 2; d++) if (edge(x, y, d, &a, &b) && !*mark(x, y, d)) walk(x, y, d, 1); }
-		for (i = 0; i < N; i++) left_of[i] = film[i] - base * (255 / 31.f);
-		for (c = 0; c < nchains; c++) draw_chain(chain + c, grey_of(chain + c), chain[c].soft);
-		end_(1);
-		for (i = 0; i < 3; i++) { find_softs(); find_levels(); find_uses(); move_corners(); if (!drop_corners() && i) break; }
-		find_uses(); move_corners();
+		fine = BITS; clocks = outlines();
+		while (clocks > SMOOTH && BITS < WORTH * fine) { BITS *= 1.25f; clocks = outlines(); }
+		if (clocks > SMOOTH && BITS > fine) for (BITS = fine; (clocks = outlines()) > MOST; ) BITS *= 1.25f;
+		if (BITS > fine) coarser++;
 		for (n = c = 0; c < nchains; c++) n += level_of(chain[c].a) != level_of(chain[c].b);
 		put(base); put(n);
 		for (c = 0; c < nchains; c++) {         /* the brighter side is always the same: so the step needs no sign */
@@ -338,13 +358,13 @@ int main(int argc, char **v)
 			for (i = 0; i < h->n; i++) { const int j = k[step < 0 ? h->n - 1 - i : i]; put(corner[j].x); put(corner[j].y); }
 			corners += h->n - 1; chains++;
 		}
-		for (i = 0; i < N; i++) e += fabsf(left_of[i]);
+		for (i = 0; i < N; i++) e += sqrtf(square_off(drawn[i], film[i]));
 		all += e / N;
 #ifdef LOOK_AT
-		{ static FILE *o; static u8 row[2 * W]; if (!o) o = fopen("look.gray", "wb"); for (y = 0; y < H; y++) { for (x = 0; x < W; x++) { const float g = film[y * W + x] - left_of[y * W + x]; row[x] = film[y * W + x]; row[W + x] = g < 0 ? 0 : g > 255 ? 255 : g; } fwrite(row, 1, 2 * W, o); } fflush(o); }
+		{ static FILE *o; int x, y; static u8 row[2 * W]; if (!o) o = fopen("look.gray", "wb"); for (y = 0; y < H; y++) { for (x = 0; x < W; x++) { const float g = drawn[y * W + x]; row[x] = film[y * W + x]; row[W + x] = g < 0 ? 0 : g > 255 ? 255 : g; } fwrite(row, 1, 2 * W, o); } fflush(o); }
 		fprintf(stderr, "%ld: %d outlines, mean %.2f\n", picture, n, e / N);
 #endif
 	}
-	fprintf(stderr, "%s, %s pictures: mean difference %.3f, %.0f outlines and %.0f corners a picture\n", v[2], v[3], all / p, (double)chains / p, (double)corners / p);
+	fprintf(stderr, "%s, %s pictures: mean difference %.3f, %.0f outlines and %.0f corners a picture, %d made coarser\n", v[2], v[3], all / p, (double)chains / p, (double)corners / p, coarser);
 	return 0;
 }
