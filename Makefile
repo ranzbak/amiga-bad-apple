@@ -74,6 +74,7 @@ test: build/cpu_test build/cpu_test_san build/broken_test build/play_san build/p
 	$(PYTHON) tools/check.py build/play build/badapple.dat $(GREY) 50
 
 check: test
+	nice -n 19 build/cpu_test build/badapple.dat 6
 	nice -n 19 $(UNICORN) tools/enginecheck.py build/render68k.elf build/engine.so build/badapple.dat 0 37
 	$(PYTHON) tools/check.py build/play build/badapple.dat $(GREY)
 

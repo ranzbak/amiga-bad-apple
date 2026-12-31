@@ -34,25 +34,51 @@ int cpu_open(const void *dat, u32 size, void *memory)
 }
 void cpu_forget(int buffer, int from, int to) { for (; from < to; from++) kept[buffer][from][0] = NONE; }
 
-/* A row, up to last, on the card at to; was: what the card shows there now. A long piece of one grey is looked for among those; all else is quicker written than looked for.
-   This, pixel[] and Flat are all that another program needs */
-static void draw_row(Pair *const to, const Span *s, const Span *last, Flat *was)
-{
-	enum { LONG = 32, WORTH = 4 };          /* pixels: what is remembered, and what is worth leaving out */
-	Flat new[KEPT], *add = new; const Flat *o = was;
-	Pair *p = to; Span a; u32 g, step, l, both, left = 0; int n, k, x, end;
+/* What is stored to memory waits behind all that is on its way to the card. So draw_row() has what it needs all the time in registers, and leave_out() the rest */
+static struct { Pair *to; const Flat *was; Flat *add, new[KEPT]; } r;   /* a row: on the card; what it shows there now, from here on; what it will show */
 #define ONE(pair) do { *p++ = CARD(pair); WROTE(1); } while (0)
-#define SPAN() (a = *s++, n = a & 127 << 16, step = a << 16, n && step)
-even:	/* a pair begins at p */
+
+/* The next n pixels are all of a's grey, from the pair at p on; if second, from its second pixel on, and left has the first. Draws them up to the last ones that are there already, if any are.
+   Gives where it got: p, or a pair of which nothing is drawn */
+static __attribute__((noinline)) Pair *leave_out(Pair *p, Span a, int n, int second, u32 left)
+{
+	enum { WORTH = 4 };                     /* pixels */
+	const u32 right = pixel[a >> 24].right, both = pixel[a >> 24].left | right; const Flat *was = r.was;
+	int x = 2 * (p - r.to) + second, k; const int end = x + n;
+	if (r.add != r.new + KEPT - 1) *r.add++ = FLAT(a, x, end);
+	while (TO(*was) <= x) was++;
+	for (; FROM(*was) < end; was++) {
+		const int to = TO(*was);
+		if ((*was ^ a) >> 26 == 0) {
+			const int first = (FROM(*was) > x ? FROM(*was) : x) + 1 & ~1, there = (to < end ? to : end) & ~1;
+			if (there - first >= WORTH) {
+				if (x & 1) { ONE(left | right); x++; }
+				for (k = first - x >> 1; k; k--) ONE(both);
+				p += there - first >> 1; x = there;
+			}
+		}
+		if (to > end) break;
+	}
+	r.was = was;
+	return p;
+}
+/* A row, up to last, on the card at p; was: what the card shows there now. A long piece of one grey is looked for among those; all else is quicker written than looked for.
+   This, what is above it and pixel[] are all that another program needs */
+static __attribute__((noinline)) void draw_row(Pair *p, const Span *s, const Span *last, Flat *was)
+{
+	enum { LONG = 32 };                     /* pixels */
+	Span a; u32 g, step, left; int n, k; Pair *q; const Flat *new;
+	r.to = p; r.was = was; r.add = r.new;
+#define SPAN() (a = *s++, n = a & 127 << 16, step = a << 16, g = a & 0xffff0000, n && step)
+even:	/* a pair begins */
 	if (s == last) goto done;
-	if (SPAN()) { n >>= 16; g = a & 0xffff0000; goto ramp; }
-	n = n ? n >> 16 : (int)(a & 0xffff); l = pixel[a >> 24].left; both = l | pixel[a >> 24].right; x = 0;
-	if (n < LONG) goto flat;
-	goto look;
-odd:	/* the pair at p has its first pixel: it waits in left */
+	if (SPAN()) { n >>= 16; goto ramp; }
+	n = n ? n >> 16 : (int)(a & 0xffff);
+	if (n >= LONG) { q = leave_out(p, a, n, 0, 0); n -= 2 * (q - p); p = q; }
+	goto flat;
+odd:	/* the pair at p has its first pixel, it waits in left */
 	if (SPAN()) {
-		g = a & 0xffff0000; n = (n >> 16) - 1;
-		ONE(left | pixel[g >> 24].right); g += step;
+		ONE(left | pixel[g >> 24].right); g += step; n = (n >> 16) - 1;
 ramp:		{
 			u32 i = g >> 24;
 			if ((k = n >> 1)) {             /* the next two are looked up before these two are written, for the 68080 waits for an address that is only just worked out */
@@ -68,33 +94,17 @@ ramp:		{
 			goto even;
 		}
 	}
-	n = n ? n >> 16 : (int)(a & 0xffff); l = pixel[a >> 24].left; both = l | pixel[a >> 24].right; x = 1;
-	if (n < LONG) {
-begun:		ONE(left | both & 0xffff); n--;
-flat:		for (k = n >> 1; k; k--) ONE(both);
+	n = n ? n >> 16 : (int)(a & 0xffff);
+	if (n >= LONG && (q = leave_out(p, a, n, 1, left)) != p) { n -= 2 * (q - p) - 1; p = q; goto flat; }
+	ONE(left | pixel[a >> 24].right); n--;
+flat:	{
+		const u32 l = pixel[a >> 24].left, both = l | pixel[a >> 24].right;
+		for (k = n >> 1; k; k--) ONE(both);
 		if (n & 1) { left = l; goto odd; }
 		goto even;
 	}
-look:	x += 2 * (p - to); end = x + n;
-	if (add != new + KEPT - 1) *add++ = FLAT(a, x, end);
-	while (TO(*o) <= x) o++;
-	for (; FROM(*o) < end; o++) {
-		const int o_end = TO(*o);
-		if ((*o ^ a) >> 26 == 0) {
-			const int from = (FROM(*o) > x ? FROM(*o) : x) + 1 & ~1, there = (o_end < end ? o_end : end) & ~1;
-			if (there - from >= WORTH) {
-				if (x & 1) { ONE(left | both & 0xffff); x++; }
-				for (k = from - x >> 1; k; k--) ONE(both);
-				p += there - from >> 1; x = there;
-			}
-		}
-		if (o_end > end) break;
-	}
-	n = end - x;
-	if (x & 1) goto begun;
-	goto flat;
-done:	*add = NONE;
-	for (o = new; (*was++ = *o) != NONE; o++) ;
+done:	*r.add = NONE;
+	for (new = r.new; (*was++ = *new) != NONE; new++) ;
 }
 static void part(int from, int to)
 {
