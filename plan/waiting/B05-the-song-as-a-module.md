@@ -1,3 +1,5 @@
+Waits for Paul: listen to `~/.cache/badapple/module.m4a` beside `original.m4a`. Then the buffers for the voice (chip RAM), or another way.
+
 # B05 The song as a module of single instruments
 
 **Goal:** `badapple.mod`, 4 channels, 1 to 2 MB at most, that sounds like the song and stays in step with it for 219.5 s. Paul: "use the experience of making efficient and good sounding mods".
