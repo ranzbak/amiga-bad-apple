@@ -2,7 +2,7 @@
 # make film    ~/.cache/badapple/side.mp4: the film left, ours right, with sound; and side50.mp4, 50 pictures a second, as the board shows it
 # make test    a quick one, about a minute; make check is the long one
 # make check   every picture against the film, and the 68k's code against the PC's (half an hour)
-# make costs   what each picture costs: the table of docs/engine.md
+# make costs   what each picture costs: the table of docs/engine.md; make costs-cpu: the table of docs/cpu.md
 FILM = $(HOME)/.cache/badapple/film.mp4
 SIDE = $(HOME)/.cache/badapple/side.mp4
 SIDE50 = $(HOME)/.cache/badapple/side50.mp4
@@ -30,7 +30,7 @@ build/badapple.dat: build/pack $(PARTS)
 	build/pack $@ $(PARTS)
 
 # the player's code on the PC, with the model of the 3D engine
-PLAY = src/film.c src/engine.c tools/honig/model.c
+PLAY = src/film.c src/engine.c src/cpu.c tools/honig/model.c
 HEADERS = $(wildcard src/*.h tools/honig/*.h)
 build/play: tools/play.c $(PLAY) src/film_half.c $(HEADERS) | build
 	gcc -g -O2 -DHOST -Wall -Wextra -Wno-parentheses -o $@ $(filter %.c,$^) -lm
@@ -47,8 +47,8 @@ flags:
 	@echo $(M68K)
 # no warning, no library, no jump that elf2hunk breaks, no instruction that a 68060 leaves to software: from Masagin
 BAD = \s(fint\.|fintx|fmovecr|f[sd]?(sin|cos|tan|etox|log|mod|rem|scale|sgl)|(mul|div)[su]\.l .*,d[0-7],d[0-7]|movep)
-build/render68k.elf: src/film.c src/engine.c $(HEADERS) | build
-	$(CROSS)gcc $(M68K) -Wall -Wextra -Wno-parentheses -Werror -flto -flto-partition=one -Wl,--emit-relocs,-Ttext=0x1000,-e,engine_open,-u,engine_picture,-u,engine_run $(filter %.c,$^) -o $@
+build/render68k.elf: src/film.c src/engine.c src/cpu.c $(HEADERS) | build
+	$(CROSS)gcc $(M68K) -Wall -Wextra -Wno-parentheses -Werror -flto -flto-partition=one -Wl,--emit-relocs,-Ttext=0x1000,-e,engine_open,-u,engine_picture,-u,engine_run,-u,cpu_open,-u,cpu_picture $(filter %.c,$^) -o $@
 	@! $(CROSS)objdump -d $@ | grep -E '$(BAD)' || { echo "$@: not for a 68060"; false; }
 	@! $(CROSS)objdump -r $@ | grep R_68K_PC32 || { echo "$@: a jump that elf2hunk breaks"; false; }
 build/engine.so: $(PLAY) $(HEADERS) | build
@@ -60,23 +60,32 @@ film: build/play build/badapple.dat $(GREY)
 
 build/broken_test: tests/broken_test.c src/film.c src/film.h src/format.h | build
 	gcc -g -O1 -fsanitize=address,undefined -fno-sanitize=shift,signed-integer-overflow -fno-sanitize-recover -DHOST -Wall -Wextra -Wno-parentheses -o $@ $(filter %.c,$^)
-test: build/broken_test build/play_san build/play build/render68k.elf build/engine.so build/badapple.dat $(GREY)
+build/cpu_test: tests/cpu_test.c $(PLAY) $(HEADERS) | build
+	gcc -g -O2 -DHOST -Wall -Wextra -Wno-parentheses -o $@ $(filter %.c,$^) -lm
+build/cpu_test_san: tests/cpu_test.c $(PLAY) $(HEADERS) | build
+	gcc -g -O1 -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover -DHOST -w -o $@ $(filter %.c,$^) -lm
+test: build/cpu_test build/cpu_test_san build/broken_test build/play_san build/play build/render68k.elf build/engine.so build/badapple.dat $(GREY)
 	nice -n 19 build/broken_test build/badapple.dat
 	nice -n 19 build/play_san build/badapple.dat 0 157 70 costs > /dev/null
 	nice -n 19 build/play_san build/badapple.dat 0 157 70 half > /dev/null
 	nice -n 19 $(UNICORN) tools/enginecheck.py build/render68k.elf build/engine.so build/badapple.dat 0 397
+	nice -n 19 build/cpu_test build/badapple.dat 250
+	nice -n 19 build/cpu_test_san build/badapple.dat 2200
 	$(PYTHON) tools/check.py build/play build/badapple.dat $(GREY) 50
 
 check: test
+	nice -n 19 build/cpu_test build/badapple.dat 6
 	nice -n 19 $(UNICORN) tools/enginecheck.py build/render68k.elf build/engine.so build/badapple.dat 0 37
 	$(PYTHON) tools/check.py build/play build/badapple.dat $(GREY)
 
 costs: build/play build/badapple.dat tools/bench/clocks.txt
 	$(PYTHON) tools/costs.py $^
+costs-cpu: build/play build/badapple.dat tools/bench/cpuclocks.txt
+	$(PYTHON) tools/costs.py $^ cpu
 
 build:
 	mkdir -p $@
 
-.PHONY: all film test check costs flags
+.PHONY: all film test check costs costs-cpu flags
 .DELETE_ON_ERROR:
 include music.mk amiga.mk

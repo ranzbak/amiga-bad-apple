@@ -1,6 +1,7 @@
 """enginecheck.py render68k.elf engine.so badapple.dat [first step] : the 68k code of the 3D engine's pictures, in the Unicorn emulator, against the PC's.
 Both draw the same pictures by the model of the engine (tools/honig/model.c), one with what the 68k writes to its registers. The pictures must be the same to the pixel, and while the engine works nothing but
-its registers may be written: each store goes to the memory then, and the next job waits for it. Needs the python module unicorn. After Garden's (e242b08)"""
+its registers may be written: each store goes to the memory then, and the next job waits for it.
+And the 68k code of src/cpu.c has to draw the same pictures, into three buffers in turn, each over one that is two pictures older. Needs the python module unicorn. After Garden's (e242b08)"""
 import ctypes as C
 import struct
 import sys
@@ -12,7 +13,8 @@ W, H, RATE = 640, 480, 50
 RAM, SIZE = 0x40000000, 2 << 20                                 # what the engine sees; the card is where it begins
 TEXTURE = 1 << 20
 STACK, END = 0xf00000, 0xf02000                                 # below them the program
-DAT, MEMORY = 0x1000000, 0x1f00000                              # memory that it does not see
+DAT, MEMORY, CPU_MEMORY = 0x1000000, 0x1f00000, 0x1e00000       # memory that it does not see
+CARD = 0x50000000                                               # the CPU's three buffers
 elf = open(sys.argv[1], 'rb').read()
 dat = open(sys.argv[3], 'rb').read()
 word = lambda b, o, n=4: int.from_bytes(b[o:o + n], 'big')
@@ -38,6 +40,7 @@ uc = Uc(UC_ARCH_M68K, UC_MODE_BIG_ENDIAN)
 uc.ctl_set_cpu_model(UC_CPU_M68K_M68040)
 uc.mem_map(0, 0x1000000)
 uc.mem_map(DAT, 0x1000000)
+uc.mem_map(CARD, 2 << 20)
 uc.mem_map_ptr(RAM, SIZE, UC_PROT_ALL, m68)
 for i in range(word(elf, 44, 2)):                               # the ELF's segments
     t, off, va, _, size = (word(elf, word(elf, 28) + 32 * i + 4 * k) for k in range(5))
@@ -89,7 +92,7 @@ uc.hook_add(UC_HOOK_MEM_WRITE, register, begin=0xdff000, end=0xdfffff)
 uc.hook_add(UC_HOOK_MEM_WRITE, store)
 uc.hook_add(UC_HOOK_MEM_READ, look, begin=0xdff000, end=0xdfffff)
 uc.mem_write(DAT, dat)
-assert call('engine_open', DAT, len(dat), MEMORY, RAM + TEXTURE) == count
+assert call('engine_open', DAT, len(dat), MEMORY, RAM + TEXTURE) == count == call('cpu_open', DAT, len(dat), CPU_MEMORY)
 
 fail = False
 first, step = (int(x) for x in sys.argv[4:6]) if len(sys.argv) > 5 else (0, 97)
@@ -103,6 +106,12 @@ for p in range(first, count, step):
     ended = call('engine_run')
     a, b = C.string_at(pc, W * H * 2), C.string_at(m68, W * H * 2)
     off = 0 if a == b else sum(a[i:i + 2] != b[i:i + 2] for i in range(0, len(a), 2))
+    card = CARD + n % 3 * W * H * 2
+    for q in max(p - 2, 0), p:
+        call('cpu_picture', word(struct.pack('>f', q / RATE), 0), card, W * 2, n % 3)
+    if uc.mem_read(card, W * H * 2) != a:
+        fail = True
+        print('%d: the CPU draws something else: WRONG' % p)
     n += 1
     most = max(most, writes[0])
     if off or stores[0] or not ended:
@@ -110,5 +119,5 @@ for p in range(first, count, step):
         print('%d: %d pixels off, %d stores beside the registers%s: WRONG' % (p, off, stores[0], '' if ended else ', not ended'))
 if crooked:
     print('writes that are none to a register:', crooked[:5])
-print('%d pictures of the 68k%s; at most %d register writes in one' % (n, '' if fail else ', all the same to the pixel, and nothing stored while the engine works', most))
+print('%d pictures of the 68k%s; at most %d register writes in one' % (n, '' if fail else ', all the same to the pixel, by the engine and by the CPU, and nothing stored while the engine works', most))
 sys.exit(bool(fail or crooked))
