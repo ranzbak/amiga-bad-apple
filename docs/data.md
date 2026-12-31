@@ -37,9 +37,12 @@ So outlines it is, and what is below made them better still.
 `BITS=1500` (the default) is how many squared greys a bit must save. The whole of the exchange, on 40 pictures all over the film (measured, with an earlier state of the converter): 3000 gives 5.1 MB and a mean of 0.66; 1500 6.6 MB and 0.57; 700 9.1 MB and 0.49.
 From 99 to 111 s, where the moon's glow stands still for seconds, it is 200, for there one would see the glow's steps.
 
+**In the dark the eye sees more.** Where the film has nothing brighter than 64 within six pixels, squared errors count up to twenty times. Before, the faint rim of the moon's glow, a step of 8 of 255, had corners 100 pixels apart.
+And a spark of less than 60 pixels that is alone in the dark counts five times as much, for else its few pixels are not worth an outline: the stars around the broom (18 to 25 s) were not there. The faintest of them, less than 24 brighter than the sky, still are not.
+
 **No picture may take too long.** The converter works out what a picture will cost the Amiga, by the rows that its pieces go through and by its corners, and makes a picture that is too dear again with 1.25 times the BITS, as often as it takes:
-- a picture over 2.2 M clocks (of the 2.27 M in 1/50 s) up to 2.4 times the BITS; if that does not help it stays as it was;
-- a picture over 4.3 M clocks (of the 4.54 M in 1/25 s) without a limit.
+- a picture over 2.2 M clocks (of the 2.27 M in 1/50 s) up to 3.1 times the BITS; if that does not help it stays as it was;
+- a picture over 4.2 M clocks (of the 4.54 M in 1/25 s) without a limit.
 
 ## The format
 Big endian. Greys go from 0 to 31, black to white.
@@ -69,3 +72,31 @@ A picture is a stream of bits, the highest first:
 ## What it draws
 The grey at a pixel is that of the left edge plus what each piece of outline adds on the way there. In each row that it goes through, a piece adds its step, evenly over so many pixels as it goes across in that row plus its softness; in a row that it goes through by half, half of the step. Pieces do not have to
 know of each other: where they lie over each other their slopes add up. What gets blacker than black or whiter than white by that is cut off, by the player and in the converter's sums.
+
+**Tints.** RGB565 has six bits of green and five of red and blue, so of two greys next to each other one looks a little green. The 32 greys of the file, drawn from 3 to 253, all fall on the ones where green has what red and blue have (within 2 of 255, calculated).
+What still has a tint, (0,4,0) at the least, is the greys in between, on ramps. A wide ramp of one step, as at the rim of the moon's glow, is a band of it; without the ramp there would be an edge that is easier to see. The engine can only multiply by a colour, so it cannot take that away.
+
+## How big and how near to the film
+Counted and measured on the whole film, 2026-12-31 (`make check`, every picture, 640x480, drawn by the player's code and the model of the engine, RGB565 and all):
+
+| | |
+|---|---|
+| `build/badapple.dat` | 6,391,600 bytes: 582 a picture; of the 10,973 pictures 292 are the same as the one before. The limit was 12 MB |
+| mean difference | 0.47 of 255; the limit was 1.5. By part of the film from 0.04 (the end) to 1.23 (the tree) |
+| pixels off by more than 48 | 0.027 %; in the worst picture 0.39 % |
+| unrest | 0.05: how much our pixels change where the film stands still |
+| pictures made coarser for the Amiga's sake | 1171 |
+
+The worst pictures, all looked at beside the film:
+
+| picture | second | mean | what is off |
+|---|---|---|---|
+| 6970 | 139.40 | 4.99 | a wide smear for one picture: its black is a grey of 8, and a faint spot in it is not there |
+| 2805, 2806 | 56.10 | 3.51 | the girl with the crystal wings in five greys for two pictures: each flat grey is up to half a step, 4 of 255, off |
+| 7607 | 152.14 | 3.30 | a smear in many greys, as nine bands |
+| 735 | 14.70 | 3.02 | flat greys again |
+| 7792, 4148 | 155.84, 82.96 | | the largest spots that are off by more than 48: 79 and 53 pixels, a dark edge in a double image, and a loop of a ribbon in one |
+| 4552 | 91.04 | | the smoke between the two girls is made of straight-edged spots |
+
+134 pictures are over 1.5, single ones or a few in a row, in smears and double images. Nothing that stands is missing but the faintest stars.
+`FROM` costs no more than one picture and the tables: 0.05 s at most (calculated).
