@@ -55,12 +55,12 @@ With 42 patterns the file is 1,987,796 bytes. `build/module.txt` lists every sam
 libopenmpt plays it at the same loudness within 0.1 dB, but rounds the tempo and drifts 130 ms, so do not judge the timing in another player.
 
 ## Measured
-- **Levels** (`build/cmp.txt`; two bars at a time, 12 bands): mean difference per band 0.5 to 1.2 dB up to 6.3 kHz, about 2 dB above.
+- **Levels** (`build/cmp.txt`; two bars at a time, 12 bands): mean difference per band 0.5 to 1.6 dB up to 6.3 kHz, about 2 dB above.
 - **Notes** (`notes.py`, `pics.py`): seen as pictures in half tones for most of the parts (bars 4-8, 14-18, 24-32, 36-40, 44-52, 60-64, 84-88, 100-110, 112-122). Where synths run freely two takes of the same bar in the song are no more alike than song and module are.
 - **Holes:** 300-3500 Hz too quiet by over 6 dB in 0 to 0.3 % of the time, but 10 % in the opening. (Gravity's module by hand had 5.5 %.)
 - **Voice:** as loud as in the song within 1 dB.
 - **Timing** (`build/checks.txt`): each hit within 0.8 ms of the song's grid, no drift; and all of it 0.7 ms late, which is the wait in Gravity's interrupt. Only 197 of 365 beats are alike enough to measure.
-- **Clicks:** 5 of 470 cuts are over -6 dB against what sounds beside them, none over -4.
+- **Clicks:** 4 of 472 cuts are over -6 dB against what sounds beside them, none over -4.8.
 
 ## Not like the song
 - Bars 8-47 and 64-103 (15-85 s, 113-182 s) are mono. The song's side is 8 to 12 dB under its middle there.
@@ -73,6 +73,6 @@ libopenmpt plays it at the same loudness within 0.1 dB, but rounds the tempo and
 - The same riff bar is the same each time; in the song the synths differ a little.
 
 ## If the limits go
-- **More samples or a bigger file:** the riff in stereo + 0.41 MB; bright bars for 40-47 and 96-103 + 0.14 MB; the voice up to 8 kHz + 0.45 MB.
+- **More samples or a bigger file:** the riff in stereo + 0.41 MB; bright bars for 40-47 and 96-103 + 0.14 MB; the voice up to 8 kHz + 0.39 MB.
 - **Voice as 4 bits, unpacked into chip RAM by the player:** - 0.67 MB, and it goes well with the two buffers above. Not tried.
 - **More than 4 channels, mixed by the CPU:** the kick, hat and riff could be instruments of their own in the middle, and the riff's samples smaller. That is the way to a module of notes instead of bars.
