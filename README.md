@@ -6,8 +6,8 @@ The shadow film "Bad Apple!!" as a demo for the OpenAARS board: the outlines are
 The film, the song, and whatever is made of them (data file, module, samples, packages) are not in this repository and may not be published.
 
 ## State
-The film runs from start to end with sound in the emulator: Picasso96 at 640x480, drawn by the 3D engine, 50 pictures a second at most. **It has not been on the board yet**, so nothing is known of its speed there.
-RTG without the engine, AGA and the song as a module are to come: [plan/](plan/README.md). How it works: [docs/design.md](docs/design.md), [docs/music.md](docs/music.md).
+The film runs from start to end with sound in the emulator: Picasso96 at 640x480, drawn by the 3D engine or, without one, by the CPU, 50 pictures a second at most. **It has not been on the board yet**, so nothing is known of its speed there.
+AGA and the song as a module are to come: [plan/](plan/README.md). How it works: [docs/design.md](docs/design.md), [docs/engine.md](docs/engine.md), [docs/cpu.md](docs/cpu.md), [docs/music.md](docs/music.md).
 
 ## Build
 Debian or Ubuntu. The compiler for the Amiga (GCC for m68k, elf2hunk) is in the VS Code extension "Amiga C/C++" by Bartman/Abyss; the Makefile finds it in `~/.vscode/extensions`:
@@ -35,12 +35,13 @@ Unpack the zip, then a click on the icon, or in a shell
 |---|---|
 | `STATS` | at the end: pictures a second for each part of the film, the slowest picture and its second, and where the time went |
 | `FROM seconds`, `TIME seconds` | where to begin, 0 to 218, and for how long |
+| `NOHONIG` | the CPU draws, not the 3D engine. Without that engine it does so by itself |
 | `PAULA` | sound from Paula, 8 bits, also if there is AHI |
 | `HELP` | prints the options and the keys, and ends |
 
 F1 shows or hides the pictures a second; Esc, F10, Ctrl-C or a mouse button end the film. Loading takes about half a minute on the board (an estimate).
 
-It needs an FPU (68080), the board's 3D engine, Picasso96 with a 640x480 mode of 16 bits, and 50 MB of memory. Sound goes through AHI (Toccata), 16 bits; without AHI, or with less memory (20 MB do), Paula plays. The OS stays alive.
+It needs an FPU (68080), Picasso96 with a 640x480 mode of 16 bits, and 50 MB of memory. Sound goes through AHI (Toccata), 16 bits; without AHI, or with less memory (20 MB do), Paula plays. The OS stays alive.
 
 The picture jumps between black and white, at times quickly. Counted in the film: the whole picture's brightness goes there and back at most twice in a second, so it is no strobe.
 
