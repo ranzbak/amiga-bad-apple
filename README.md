@@ -46,14 +46,15 @@ Unpack the zip, then a click on the icon, or in a shell
 | `STATS` | at the end: pictures a second for each part of the film, the slowest picture and its second, and where the time went |
 | `FROM seconds`, `TIME seconds` | where to begin, 0 to 218, and for how long |
 | `NOHONIG` | the CPU draws, not the 3D engine. Without that engine it does so by itself |
-| `PAULA` | sound from Paula, 8 bits, also if there is AHI |
+| `PAULA` | sound from Paula, 8 bits, also if there is something better |
+| `TOCCATA` | sound from the Toccata, through AHI, also if there is a Natty; not with `AGA` |
 | `AGA` | 320x240 on AGA, with the OS switched off, also if there is a graphics card |
 | `HELP` | prints the options and the keys, and ends |
 
 F1 shows or hides the pictures a second; Esc, F10, Ctrl-C or a mouse button end the film. Loading takes about half a minute on the board (an estimate).
 
-It needs an FPU (68080), Picasso96 with a 640x480 mode of 16 bits, and 50 MB of memory. Sound goes through AHI (Toccata), 16 bits; without AHI, or with less memory (20 MB do), Paula plays. The OS stays alive.
-On AGA it needs an FPU, 20 MB of memory, 200 KB of chip RAM and a PAL screen; the sound comes from Paula, and the OS is off until the film ends. Without Picasso96, or without such a mode, the program takes AGA by itself.
+It needs an FPU (68080), Picasso96 with a 640x480 mode of 16 bits, and 50 MB of memory. Sound comes from Natty, the 16-bit audio unit of the OpenAARS core (compatible with Arne), if there is one; else through AHI (Toccata), 16 bits; else, or with less memory (20 MB do), from Paula. [docs/design.md](docs/design.md) says how Natty is used. The OS stays alive.
+On AGA it needs an FPU, 20 MB of memory, 200 KB of chip RAM and a PAL screen; the sound comes from Natty (then 50 MB) or Paula, and the OS is off until the film ends. Without Picasso96, or without such a mode, the program takes AGA by itself.
 
 The picture jumps between black and white, at times quickly. Counted in the film: the whole picture's brightness goes there and back at most twice in a second, so it is no strobe.
 

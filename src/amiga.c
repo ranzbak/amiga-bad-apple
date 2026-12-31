@@ -1,4 +1,4 @@
-/* Bad Apple!! on the Amiga: a Picasso96 screen of 16 bits on which the 3D engine draws or the CPU, with the OS alive, or AGA with the system taken over (takeover.h) and the CPU drawing; the sound through AHI or from Paula,
+/* Bad Apple!! on the Amiga: a Picasso96 screen of 16 bits on which the 3D engine draws or the CPU, with the OS alive, or AGA with the system taken over (takeover.h) and the CPU drawing; the sound from Natty, through AHI or from Paula,
    the clock that the picture follows; and the way out. From Elemental Square Garden, src/amiga.c: e242b08 */
 #pragma pack(push, 2)                           /* -malign-int is for our own: the system's structures have longs at any even address */
 #include <exec/exec.h>
@@ -118,6 +118,24 @@ static long frames;                             /* of the track, 44,100 a second
 static float from;                              /* FROM: the second it starts at */
 static volatile int playing;                    /* 1: the next interrupt starts the sound, 2: it plays */
 
+/* Natty, the audio unit of OpenAARS, or Arne, which it is compatible with: it plays all of the track by itself, 16 bits from fast RAM, and needs no OS. The timer of Paula's ring is the clock here, too */
+#define NATTY_REG(a) (*(volatile UWORD *)(0xdff000 + (a)))
+enum { NATTY_PER = 80 };                        /* colour clocks: 44336 Hz, 0.5 % fast (a twelfth of a semitone); 81 is slower by more. The picture follows */
+static short *samples;                          /* the whole track for Natty or AHI, left and right, 16 bits */
+static ULONG sample0;                           /* FROM. Worked out before: an interrupt keeps its hands off the FPU's registers */
+static int natty;                               /* 1: it plays */
+static int natty_there(void) { return (custom->potinp >> 1 & 0x7f) == 1; }      /* the chip ID, 0 is Paula */
+static void natty_stop(void) { NATTY_REG(0x296) = 1; NATTY_REG(0x29c) = 1; }    /* DMACON2, INTREQ2: bit 0 is channel 4 */
+static void natty_play(void)
+{
+	*(volatile ULONG *)0xdff440 = (ULONG)(samples + 2 * sample0);
+	*(volatile ULONG *)0xdff444 = (frames - sample0) / 2;   /* in pairs of frames */
+	NATTY_REG(0x448) = 0x8080;              /* left, right: as loud as Paula at 64 */
+	NATTY_REG(0x44a) = 7;                   /* 16 bits, once, stereo */
+	NATTY_REG(0x44c) = NATTY_PER;
+	NATTY_REG(0x296) = 0x8001;
+}
+
 /* Paula: two rings in chip RAM (machine.h) */
 static signed char *bytes, *chip;               /* the whole track, a block left, a block right; the rings, left and right */
 static long blocks, block0;                     /* of the track; the first one played */
@@ -134,13 +152,13 @@ static void fill(long n)                        /* block n after the start into 
 static void irq(void)
 {
 	beats++;
-	if (playing == 2) fill(beats - beat0 + LEAD);
+	if (playing == 2) { if (!natty) fill(beats - beat0 + LEAD); }
 	else if (playing == 1) {                /* the rings hold blocks 0 to LEAD; from here on Paula repeats them by itself */
-		custom->dmacon = DMAF_SETCLR | DMAF_AUD0 | DMAF_AUD1;
+		if (natty) natty_play(); else custom->dmacon = DMAF_SETCLR | DMAF_AUD0 | DMAF_AUD1;
 		beat0 = beats; playing = 2;
 	}
 }
-static int paula_start(void)                    /* the timer; the sound waits for playing */
+static int timer_start(void)                    /* for Natty and Paula; the sound waits for playing */
 {
 	int t, i;
 	ciaint.is_Node.ln_Type = NT_INTERRUPT;
@@ -151,9 +169,8 @@ static int paula_start(void)                    /* the timer; the sound waits fo
 	for (t = 0; t < 2 && timer < 0; t++)
 		if (!AddICRVector(ciares, t ? CIAICRB_TB : CIAICRB_TA, &ciaint)) timer = t;
 	if (timer >= 0) {
-		custom->dmacon = DMAF_AUDIO;
-		custom->adkcon = 0xff;                  /* no modulation between channels */
-		for (i = 0; i < 2; i++) {               /* channel 0 is left, 1 right */
+		if (!natty) { custom->dmacon = DMAF_AUDIO; custom->adkcon = 0xff; }     /* no modulation between channels */
+		for (i = natty ? 2 : 0; i < 2; i++) {   /* channel 0 is left, 1 right */
 			custom->aud[i].ac_ptr = (UWORD *)(chip + i * BLOCKS * BLOCK);
 			custom->aud[i].ac_len = BLOCKS * BLOCK / 2;
 			custom->aud[i].ac_per = per;
@@ -174,7 +191,7 @@ static int paula_start(void)                    /* the timer; the sound waits fo
 }
 
 /* A sound card through AHI: the mode of AHI's preferences, or when that is Paula (which has the ring above) a Toccata's.
-   AHI calls ahi_tick() 50 times a second. */
+   With TOCCATA only a Toccata's will do. AHI calls ahi_tick() 50 times a second. */
 #define AHI(n) (TAG_USER + (n))
 #define AHI_INVALID_ID (~0UL)
 static struct { struct IORequest r; ULONG rest[12]; } ahireq;   /* longer than a struct AHIRequest */
@@ -199,8 +216,6 @@ static ULONG ahi_call(int lvo, ULONG n0, ULONG n1, ULONG n2, ULONG n3, ULONG n4,
 #define ahi_freq(ch, hz)                ahi_call(72, ch, hz, 1, 0, 0, 0, 0)
 #define ahi_sound(ch, snd, off, len, f) ahi_call(78, ch, snd, off, len, f, 0, 0)
 
-static short *samples;                          /* the whole track for AHI, left and right, 16 bits */
-static ULONG sample0;                           /* FROM. Worked out before: an interrupt keeps its hands off the FPU's registers */
 static volatile ULONG calls, call_e;            /* AHI's, since the start, and when the last one came */
 static float t_ahi;                             /* music_time() at the last look, and when that was */
 static ULONG e_ahi;
@@ -223,7 +238,7 @@ static int ahi_load(void)                       /* before the first sound */
 	ULONG s[3] = { 3, (ULONG)samples, frames };     /* AHIST_S16S */
 	return !ahi_call(90, 0, 0, 0, 0, 0, s, 0);
 }
-static int ahi_alloc(ULONG id)     /* 0: this mode does not open, or it is Paula */
+static int ahi_alloc(ULONG id, int toccata)     /* 0: this mode does not open, or it is Paula, or no Toccata though it has to be */
 {
 	struct TagItem at[] = { { AHI(1), id }, { AHI(2), 44100 }, { AHI(3), 1 }, { AHI(4), 1 }, { AHI(6), (ULONG)&ahihook },
 		{ AHI(7), 50UL << 16 }, { AHI(8), 50UL << 16 }, { AHI(9), 50UL << 16 }, { TAG_DONE, 0 } };      /* channels, sounds, player */
@@ -235,18 +250,18 @@ static int ahi_alloc(ULONG id)     /* 0: this mode does not open, or it is Paula
 	if (!(ahi = (void *)ahi_call(42, 0, 0, 0, 0, 0, 0, at))) return 0;
 	ahi_attrs(AHI_INVALID_ID, qt);          /* of the mode just opened */
 	ahi_attrs(AHI_INVALID_ID, nt);
-	if (Stricmp((STRPTR)drv, (STRPTR)"paula")) return 1;
+	if (toccata ? !Stricmp((STRPTR)drv, (STRPTR)"toccata") : Stricmp((STRPTR)drv, (STRPTR)"paula") != 0) return 1;
 	ahi_call(48, 0, 0, 0, 0, 0, 0, 0); ahi = 0; ahiname[0] = 0;
 	return 0;
 }
-static void ahi_open(void)
+static void ahi_open(int toccata)
 {
 	ULONG id = AHI_INVALID_ID, best = 0, most_bits = 0;
 	ahireq.r.io_Message.mn_Length = 80;
 	((UWORD *)&ahireq)[24] = 4;             /* ahir_Version */
 	if (OpenDevice((STRPTR)"ahi.device", 255, &ahireq.r, 0)) return;        /* 255: AHI_NO_UNIT, the library calls */
 	AHIBase = (struct Library *)ahireq.r.io_Device;
-	if (ahi_alloc(0)) return;            /* 0: as in the preferences */
+	if (ahi_alloc(0, toccata)) return;      /* 0: as in the preferences */
 	while ((id = ahi_call(102, id, 0, 0, 0, 0, 0, 0)) != AHI_INVALID_ID) {
 		char drv[16] = "";
 		ULONG bits = 0, stereo = 0, pan = 0, hifi = 0;
@@ -255,7 +270,7 @@ static void ahi_open(void)
 		ahi_attrs(id, qt);
 		if (!Stricmp((STRPTR)drv, (STRPTR)"toccata") && stereo && pan && !hifi && bits > most_bits) { best = id; most_bits = bits; }
 	}
-	if (best && ahi_alloc(best)) return;
+	if (best && ahi_alloc(best, toccata)) return;
 	CloseDevice(&ahireq.r); AHIBase = 0;
 }
 static void ahi_close(void)
@@ -272,6 +287,7 @@ static void music_begin(void)                   /* from FROM, with the next inte
 	int i;
 	playing = 0;
 	if (ahi) { e_ahi = eclock(); t_ahi = 0; }
+	else if (natty) natty_stop();
 	else {
 		custom->dmacon = DMAF_AUD0 | DMAF_AUD1;
 		for (i = 0; i <= LEAD; i++) fill(i);
@@ -283,7 +299,7 @@ static float music_time(void)                   /* the second of the track that 
 	ULONG e, n, c;
 	float count, dt;
 	if (playing != 2 && !(ahi && eclock() - e_ahi > efreq / 2)) return from;
-	if (!ahi) return from + (LONG)(cia_clock() - beat0 * (LATCH(per) + 1)) * (5.f / RATE) / per;
+	if (!ahi) return from + (LONG)(cia_clock() - beat0 * (LATCH(per) + 1)) * (natty ? 5.f / 44100 / NATTY_PER : 5.f / RATE / per);
 	do { n = calls; c = call_e; e = eclock(); } while (n != calls);
 	dt = (e - e_ahi) / (float)efreq; e_ahi = e;
 	if (silent) return from + (t_ahi += dt);
@@ -302,8 +318,8 @@ static void music_stop(void)
 	Disable();
 	if (timer) ciab->ciacrb &= ~CIACRBF_START; else ciab->ciacra &= ~CIACRAF_START;
 	RemICRVector(ciares, timer ? CIAICRB_TB : CIAICRB_TA, &ciaint);
-	custom->dmacon = DMAF_AUDIO;
-	custom->aud[0].ac_vol = custom->aud[1].ac_vol = 0;
+	if (natty) natty_stop();
+	else { custom->dmacon = DMAF_AUDIO; custom->aud[0].ac_vol = custom->aud[1].ac_vol = 0; }
 	timer = -1;
 	Enable();
 }
@@ -337,13 +353,13 @@ static const char *sound_load(void)
 	if (Read(f, head, 12) != 12 || head[0] != 0x4d534e44 || head[1] != 44100 || head[2] < FILM_SECONDS * 44100 || head[2] > 0x1000000) err = "badapple.snd is damaged.";
 	frames = head[2];
 	blocks = (frames / 2 + BLOCK - 1) / BLOCK;
-	if (!err && ahi && !(samples = big(frames * 4))) ahi_close();          /* 39 MB; without them Paula, with 10 */
-	if (!err && ((!ahi && !(bytes = big(blocks * (2 * BLOCK)))) || !(in = big(PIECE)))) err = "Not enough memory for the sound.";
+	if (!err && (natty || ahi) && !(samples = big(frames * 4))) { natty = 0; ahi_close(); }        /* 39 MB; without them Paula, with 10 */
+	if (!err && ((!samples && !(bytes = big(blocks * (2 * BLOCK)))) || !(in = big(PIECE)))) err = "Not enough memory for the sound.";
 	for (done = 0; !err && done < frames; done += n) {
 		if (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) { err = "Stopped."; break; }
 		n = frames - done < PIECE ? frames - done : PIECE;
 		if (Read(f, in, n) != n) { err = "badapple.snd is too short."; break; }
-		if (ahi) adpcm_decode(in, samples + 2 * done, n, state);
+		if (samples) adpcm_decode(in, samples + 2 * done, n, state);
 		else {
 			adpcm_decode(in, part + 8, n, state);
 			for (i = n; i < PIECE; i++) part[2 * i + 8] = part[2 * i + 9] = 0;      /* the last: silence to the end of its block */
@@ -354,6 +370,7 @@ static const char *sound_load(void)
 		}
 	}
 	Close(f);
+	if (natty) CacheClearU();                       /* Natty reads the memory, not the cache */
 	return err;
 }
 
@@ -484,15 +501,15 @@ static void say_part(const char *name, const struct Part *p)
 }
 
 /* not inlined: it saves FPU registers before its first line, so go() looks for the FPU */
-static __attribute__((noinline)) const char *run(int stats, long start, long secs, int paula, int aga)
+static __attribute__((noinline)) const char *run(int stats, long start, long secs, int paula, int toccata, int aga)
 {
 	struct TagItem mt[] = { { TAG_P96(3), W }, { TAG_P96(4), H }, { TAG_P96(5), 16 }, { TAG_P96(1), 1UL << R5G6B5 }, { TAG_DONE, 0 } };    /* width, height, depth, formats */
 	struct TagItem play[] = { { AHI(80), TRUE }, { TAG_DONE, 0 } };
 	ULONG id = INVALID_ID, t0, t1, t2, t3, ft, begin, loading, ended, showing = 0, over50 = 0, over25 = 0, over20 = 0, busy = 0, idle;
 	long drawn = 0, fn = 0;
-	int b, k, lastb, viaahi, pictures, wide = W, high = H;
+	int b, k, lastb, pictures, wide = W, high = H;
 	void *memory, *texture;
-	const char *err;
+	const char *err, *by;
 	float t = 0;
 
 	if (!(treq.tr_node.io_Message.mn_ReplyPort = CreateMsgPort()) || OpenDevice((STRPTR)TIMERNAME, UNIT_ECLOCK, &treq.tr_node, 0)) return "No timer.";
@@ -516,12 +533,14 @@ static __attribute__((noinline)) const char *run(int stats, long start, long sec
 	if (!(memory = big(cpu ? CPU_MEMORY : ENGINE_MEMORY)) || !(texture = big(ENGINE_TEXTURE))) return "Not enough memory for the film.";
 	if (!cpu && !sees(texture, ENGINE_TEXTURE)) return "The 3D engine needs memory at 40000000 or above. NOHONIG does without it.";
 	if (!(pictures = aga ? aga_open(film, film_bytes, memory) : cpu ? cpu_open(film, film_bytes, memory) : engine_open(film, film_bytes, memory, texture))) return "badapple.dat is damaged, or not made for this program.";
-	if (!paula && !aga) ahi_open();
+	natty = !paula && !toccata && natty_there();
+	if (!paula && !natty && !aga) ahi_open(toccata);
+	if (toccata && !paula && !ahi) say(aga ? "The Toccata needs the OS, which AGA switches off: Paula plays.\n" : "There is no Toccata in AHI: Paula plays.\n");
 	say("Loading the sound (some 20 seconds) ...\n");
 	if ((err = sound_load())) return err;
 	loading = eclock() - loading;
 	from = start; sample0 = start * 44100;
-	if (!ahi) {
+	if (!natty && !ahi) {
 		block0 = start * RATE / BLOCK;  /* a whole block: up to 20 ms earlier */
 		from = block0 * (float)BLOCK / RATE;
 		if (!(chip = AllocMem(2 * BLOCKS * BLOCK, MEMF_CHIP))) return "Not enough chip RAM for the sound.";
@@ -540,7 +559,7 @@ static __attribute__((noinline)) const char *run(int stats, long start, long sec
 	if (aga) aga_buffers(high);
 	else for (b = 0; b < 3; b++) if (!black(b)) return cpu ? "The screen is not R5G6B5." : "The screen is not R5G6B5 in memory that the 3D engine sees. NOHONIG does without it.";
 	SetTaskPri(FindTask(NULL), 5);
-	if (ahi ? !ahi_load() || ahi_control(play) : !paula_start()) return ahi ? "AHI does not play." : "Both CIA-B timers are in use.";
+	if (ahi ? !ahi_load() || ahi_control(play) : !timer_start()) return ahi ? "AHI does not play." : "Both CIA-B timers are in use.";
 	if (!aga) raster_find();
 	else if (!sys_off()) return "Cannot take over the display.";
 	else { frame = efreq / 50; pace = "the screen"; }
@@ -593,7 +612,7 @@ static __attribute__((noinline)) const char *run(int stats, long start, long sec
 	}
 	begin = eclock() - begin;
 	sys_on();
-	viaahi = ahi != 0;
+	by = natty ? "Natty (compatible with Arne)" : ahi ? ahiname : "Paula";
 	music_stop();
 	if (stats && drawn) {
 		LONG a[8];
@@ -606,7 +625,7 @@ static __attribute__((noinline)) const char *run(int stats, long start, long sec
 		VPrintf((STRPTR)"  %ld pictures; longer than 1/50 s: %ld, 1/25 s: %ld, 1/20 s: %ld\n", a);
 		TENTHS(0, (LONG)(10.f * efreq / frame + .5f)); a[2] = (LONG)pace; TENTHS(3, MS(loading, 1000));
 		VPrintf((STRPTR)"  %ld.%ld frames a second by %s; loading took %ld.%ld s\n", a);
-		a[0] = (LONG)(viaahi ? ahiname : "Paula"); TENTHS(1, (LONG)(10 * from)); TENTHS(3, (LONG)(10 * t)); a[6] = MS(begin, 10); a[5] = a[6] / 1000; a[6] %= 1000;
+		a[0] = (LONG)by; TENTHS(1, (LONG)(10 * from)); TENTHS(3, (LONG)(10 * t)); a[6] = MS(begin, 10); a[5] = a[6] / 1000; a[6] %= 1000;
 		VPrintf((STRPTR)"  played by %s, from second %ld.%ld to %ld.%ld in %ld.%03ld s\n", a);
 		if (silent) { TENTHS(0, (LONG)(10 * silent)); VPrintf((STRPTR)"  THE SOUND STOPPED at second %ld.%ld: AHI did not call any more, and the E clock went on alone\n", a); }
 		TENTHS(0, busy > idle ? (LONG)(1e3f * (busy - idle) / busy) : 0); a[2] = busy; a[3] = idle;
@@ -646,7 +665,7 @@ int go(void)
 	struct Process *pr;
 	struct Message *wb = 0;
 	struct RDArgs *ra = 0;
-	LONG arg[7] = { 0 };
+	LONG arg[8] = { 0 };
 	const char *err = 0;
 	int rc = 20;
 
@@ -657,16 +676,19 @@ int go(void)
 	GfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 39);
 	if (DOSBase && IntuitionBase && GfxBase) {
 		UtilityBase = (struct UtilityBase *)DOSBase->dl_UtilityBase;
-		if (!wb && !(ra = ReadArgs((STRPTR)"STATS/S,FROM/N,TIME/N,NOHONIG/S,PAULA/S,AGA/S,HELP/S", arg, NULL))) PrintFault(IoErr(), (STRPTR)"BadApple");
-		else if (arg[6]) {
+		if (!wb && !(ra = ReadArgs((STRPTR)"STATS/S,FROM/N,TIME/N,NOHONIG/S,PAULA/S,AGA/S,TOCCATA/S,HELP/S", arg, NULL))) PrintFault(IoErr(), (STRPTR)"BadApple");
+		else if (arg[7]) {
 			say(WHOSE
 			"\n"
-			"BadApple [STATS] [FROM seconds] [TIME seconds] [NOHONIG] [PAULA] [AGA] [HELP]\n"
+			"BadApple [STATS] [FROM seconds] [TIME seconds] [NOHONIG] [PAULA] [TOCCATA]\n"
+			"         [AGA] [HELP]\n"
 			"  STATS   at the end: pictures a second for each part of the film\n"
 			"  FROM    where to begin, 0 to 218\n"
 			"  TIME    for how long\n"
 			"  NOHONIG the processor draws, not the 3D engine\n"
-			"  PAULA   sound from Paula, also if there is AHI\n"
+			"  PAULA   sound from Paula, 8 bits\n"
+			"  TOCCATA sound from the Toccata, through AHI; not with AGA\n"
+			"          without these two: Natty/Arne if it is there, then AHI, then Paula\n"
 			"  AGA     320x240 on AGA, drawn by the CPU, the OS switched off, also if there\n"
 			"          is a graphics card; it is taken by itself if there is none\n"
 			"  HELP    this text\n"
@@ -682,7 +704,7 @@ int go(void)
 			say(WHOSE);
 			cpu = arg[3] != 0;
 			err = start < 0 || start >= FILM_SECONDS || secs < 0 ? "FROM and TIME are seconds, and the film has 219." :
-			      !(SysBase->AttnFlags & AFF_FPU40) ? "This demo needs a processor with an FPU: a 68080, or a 68040 or 68060 with its library." : run(arg[0] && !wb, start, secs, arg[4], arg[5] != 0);
+			      !(SysBase->AttnFlags & AFF_FPU40) ? "This demo needs a processor with an FPU: a 68080, or a 68040 or 68060 with its library." : run(arg[0] && !wb, start, secs, arg[4] != 0, arg[6] != 0, arg[5] != 0);
 			cleanup();
 			if (con) { SelectOutput(old); Close(con); }
 			SetTaskPri((struct Task *)pr, pri);

@@ -55,3 +55,13 @@ Ours, so copying is fine; name the source commit.
 - **Garden** (`../elemental-square-garden`, e242b08): `src/amiga.c` (P96 and AGA screens, three buffers, the clock, AHI and Paula, arguments, STATS, keys), `src/engine.c`, `src/lines.c`, `src/c2p.h`, `src/adpcm.h`, `tools/honig` (the model), `tools/bench` (the simulator), `tools/enginecheck.py`, `agacheck.py`, `side.py`, `check.py`, the Makefile's build guards.
 - **Gravity** (`../demo-intrinic`, branch `newmusic`, d1921c1): `src/player.c`, a module player with slides and volume slides.
 - **Masagin** `docs/reuse.md`: what the other demos have.
+
+## Natty (2026-12-31)
+
+Paul: Natty, the audio unit of the core that is compatible with Arne, is the default where there is one; `TOCCATA` and `PAULA` choose another.
+
+- There is one if the chip ID in POTGOR (`$DFF016`, bits 7-1) is 1. The registers: `doc/natty.md` in the core's repository.
+- Channel 4 plays the whole track once, 16 bits stereo, from fast RAM. No interrupt of its own, no buffer to refill. The caches are written out once, after the sound is unpacked.
+- A period of 80 colour clocks is 44336 Hz: 0.5 % fast, a twelfth of a semitone. The picture follows, for its clock is the CIA timer of Paula's ring, from the same crystal.
+- It needs no OS, so AGA has 16 bits, too. Without the memory for that Paula plays.
+- Checked: on the PC the choices and the clock, with a build that takes the emulator for a Natty (it has none, so no sound). **Nobody has heard it yet.**
