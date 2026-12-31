@@ -13,7 +13,8 @@
 1. `src/film_half.c` gives the picture as rows of spans at 320x240, with its own softness and rows: nothing is worked out at 640x480 and halved.
 2. **A cell is 32 pixels of a row, one long in each plane.** A cell that lies in a span of one colour is done as it is. The others become 32 bytes first and then planes.
 3. **Only what the buffer does not show yet goes to chip RAM.** For each cell a buffer knows a number: its colour, or a hash of its longs. That is 9.6 KB a buffer and stays in the CPU's cache. Of a cell of one colour over another only the planes are written that differ.
-   Two different cells with the same hash of 31 bits would leave 32 pixels of an old picture until the next change there; it would be seen by chance only.
+   Two different cells with the same hash would leave 32 pixels of an old picture until the next change there. By chance that is once in thousands of films. With Garden's hash it was not by chance: edges change a few pixels in two planes at once, and one product for each long let those cancel each other, in 462 of
+   16,460 pictures (counted: the film in order, and every second picture). Now there are two products and no such picture, shown in any step from every picture to every sixteenth. Garden's `hash()` still has the fault; how often it shows there was not counted.
 4. A picture that comes late is left out. The next one is compared with what its buffer really has, so it does not matter which ones were left out.
 
 What was tried for step 2, picture 2523 (a smear, 1425 cells of more than one colour), all of the picture, simulated: every place where the colour changes inverts the rest of its cell in five planes, 3.49 M clocks; the same on eight pixels at a time in one long, 3.74 M; that in two steps, 3.44 M; bytes and then planes, 2.98 M. So it is the bytes. Then the cells and the loop for the ramps were made quicker by looking at where the clocks go.
@@ -62,11 +63,12 @@ Of the dearest pictures' clocks a half goes into the outlines' rows (`src/film.c
 four planes (0.06 to 0.1 M a picture less); the row loop of `src/film.c` in assembler. The blitter has little to take over: what goes to chip RAM is the smallest part, and it is soft edges, not areas.
 
 ## How it is checked
-- `tools/agacheck.py`: the 68k's code in the emulator Unicorn, with three buffers in turn, gets pictures from all over the film out of order, with some left out, and its planes are the same to the bit as those that the PC draws into a black buffer: 84 pictures in `make test`, CHECKED in `make check`.
+- `tools/agacheck.py`: the 68k's code in the emulator Unicorn, with three buffers in turn, gets pictures from all over the film out of order, with some left out, and its planes are the same to the bit as those that the PC draws into a black buffer: 84 pictures in `make test`, 891 in `make check`. Both also draw the whole film in order on the PC, every picture and every second one, in three buffers and in a black one: the same to the bit.
 - `tools/playaga.c` with sanitizers, 700 pictures over the whole film in `make test`; and by hand 3600 pictures out of 12 broken files: no access outside its memory.
 - `make planes` compares every picture with the film made as small: the table above.
 - `make film-aga`: the film on the left, AGA on the right, with the sound.
-- The whole film in FS-UAE: plan, B07.
+- **FS-UAE, the whole film** (2026-12-31, in two runs, for the first ended at its time limit at 153 s; the second went from 150 s to the end): a picture of the screen each second beside the film's: no broken one; 49.9 pictures a second there, which says nothing about the board. F1, F10, Esc, `TIME`, no graphics card (AGA by itself), no AGA and too little chip RAM (messages, return code 10) all work;
+  the OS is back each time, the RTG version runs after it, and `Avail FLUSH` shows the same free memory after a second run. Not tried: the mouse button, for the script cannot press it, and the icon.
 
 ## The screen and the way back
 From Garden, and that from Masagin. The OS opens a screen of 320x256 in five planes with the palette and three buffers; the program copies its copper list once for each buffer with that buffer's planes, and takes the machine over: `LoadView(NULL)`, `OwnBlitter()`, `Forbid()`, own interrupts of level 2 (keys) and 6 (CIA-B: the sound's timer, and the mouse button).
