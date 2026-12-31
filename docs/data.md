@@ -75,3 +75,28 @@ know of each other: where they lie over each other their slopes add up. What get
 
 **Tints.** RGB565 has six bits of green and five of red and blue, so of two greys next to each other one looks a little green. The 32 greys of the file, drawn from 3 to 253, all fall on the ones where green has what red and blue have (within 2 of 255, calculated).
 What still has a tint, (0,4,0) at the least, is the greys in between, on ramps. A wide ramp of one step, as at the rim of the moon's glow, is a band of it; without the ramp there would be an edge that is easier to see. The engine can only multiply by a colour, so it cannot take that away.
+
+## How big and how near to the film
+Counted and measured on the whole film, 2026-12-31 (`make check`, every picture, 640x480, drawn by the player's code and the model of the engine, RGB565 and all):
+
+| | |
+|---|---|
+| `build/badapple.dat` | 6,391,600 bytes: 582 a picture; of the 10,973 pictures 292 are the same as the one before. The limit was 12 MB |
+| mean difference | 0.47 of 255; the limit was 1.5. By part of the film from 0.04 (the end) to 1.23 (the tree) |
+| pixels off by more than 48 | 0.027 %; in the worst picture 0.39 % |
+| unrest | 0.05: how much our pixels change where the film stands still |
+| pictures made coarser for the Amiga's sake | 1171 |
+
+The worst pictures, all looked at beside the film:
+
+| picture | second | mean | what is off |
+|---|---|---|---|
+| 6970 | 139.40 | 4.99 | a wide smear for one picture: its black is a grey of 8, and a faint spot in it is not there |
+| 2805, 2806 | 56.10 | 3.51 | the girl with the crystal wings in five greys for two pictures: each flat grey is up to half a step, 4 of 255, off |
+| 7607 | 152.14 | 3.30 | a smear in many greys, as nine bands |
+| 735 | 14.70 | 3.02 | flat greys again |
+| 7792, 4148 | 155.84, 82.96 | | the largest spots that are off by more than 48: 79 and 53 pixels, a dark edge in a double image, and a loop of a ribbon in one |
+| 4552 | 91.04 | | the smoke between the two girls is made of straight-edged spots |
+
+134 pictures are over 1.5, single ones or a few in a row, in smears and double images. Nothing that stands is missing but the faintest stars.
+`FROM` costs no more than one picture and the tables: 0.05 s at most (calculated).

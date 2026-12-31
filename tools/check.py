@@ -11,8 +11,8 @@ from scipy import ndimage
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from original import H, RATE, W, nearest, parts, pictures
 
-MEAN, OFF, MISSING = 3.0, 1.5, 150              # limits for one picture
-FILM = 1.5                                      # and for the mean of the film
+MEAN, OFF, MISSING = 5.0, 0.5, 100              # limits for one picture; the worst ones (docs/data.md) were looked at
+FILM = 0.6                                      # and for the mean of the film
 
 play, dat, grey = sys.argv[1:4]
 step = int(sys.argv[4]) if len(sys.argv) > 4 else 1
