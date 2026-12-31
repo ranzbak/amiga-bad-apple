@@ -12,8 +12,8 @@ Needs a processor with an FPU, made for the 68080 of the OpenAARS board; Picasso
 mode of 16 bits; and 50 MB of memory. The board's 3D engine (compatible with Maggie 3D) draws; where
 there is none the processor does, which is slower in crowded pictures.
 Sound from Natty/Arne, the 16-bit audio unit, if there is one; else through AHI (Toccata), 16 bits;
-else from Paula, 8 bits. With 20 MB of memory it is Paula.
-Or AGA: 320x240 in 32 greys, drawn by the processor, sound from Natty/Arne or Paula; 20 MB of memory
+else from Paula, 8 bits. With 32 MB of memory it is Paula.
+Or AGA: 320x240 in 32 greys, drawn by the processor, sound from Natty/Arne or Paula; 32 MB of memory
 (50 with Natty/Arne) and 200 KB of chip RAM. The system stands still until the film ends.
 
 BadApple [STATS] [FROM seconds] [TIME seconds] [NOHONIG] [PAULA] [TOCCATA] [AGA] [HELP]
