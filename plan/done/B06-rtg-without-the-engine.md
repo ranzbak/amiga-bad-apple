@@ -1,4 +1,4 @@
-Waits for: the board (B08), and whether anybody minds the 5 s under 25 pictures a second there; if so: half resolution for those pictures
+Done 2026-12-31. Paul: "bad apple is complete, it fits all the criteria". NOHONIG was not measured on the board
 
 # B06 RTG without the engine
 

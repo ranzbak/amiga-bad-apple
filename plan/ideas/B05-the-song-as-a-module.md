@@ -1,4 +1,4 @@
-Waits for Paul: listen to `~/.cache/badapple/module.m4a` beside `original.m4a`. Then the buffers for the voice (chip RAM), or another way.
+Set aside 2026-12-31: the program is complete without it, Natty plays the song itself. The module exists (docs/music.md), nobody has listened to it; go on only if Paul asks
 
 # B05 The song as a module of single instruments
 

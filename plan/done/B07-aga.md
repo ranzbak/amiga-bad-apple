@@ -1,4 +1,4 @@
-Waits for: the board (B08). If the 19 pictures at 56, 63 and 110 s are late there: a clock limit for AGA in the converter
+Done 2026-12-31. Paul: "bad apple is complete, it fits all the criteria". Board, i4a: 49.7 fps, slowest 32, docs/board.md
 
 # B07 AGA
 
