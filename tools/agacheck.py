@@ -1,6 +1,7 @@
 """agacheck.py renderaga68k.elf aga.so badapple.dat step : the 68k code of the pictures for AGA, in the Unicorn emulator, against the PC's, to the bit.
 The 68k has three buffers in turn, as in the program, and gets the film out of order: from each step-th picture on three, with one left out, then a jump to anywhere. So it writes only what its buffer does not
-show yet; the PC draws each picture into a black buffer. Needs the python module unicorn. After Garden's (e242b08) and tools/enginecheck.py"""
+show yet; the PC draws each picture into a black buffer. And the PC against itself: all of the film in order, each picture and then each second one, in three buffers and in a black one. That finds
+different cells which have the same number in was. Needs the python module unicorn. After Garden's (e242b08) and tools/enginecheck.py"""
 import ctypes as C
 import random
 import struct
@@ -64,14 +65,31 @@ uc.mem_write(PLANES, b'\x55' * (3 * DEPTH * SIZE))
 for b in range(3):
     uc.mem_write(BUFFERS + 0x4000 * b, struct.pack('>%dI' % (DEPTH + 1), *(PLANES + (DEPTH * b + k) * SIZE for k in range(DEPTH)), PITCH))
     call('aga_buffer', BUFFERS + 0x4000 * b)
-black, planes = Buffer(), np.zeros((DEPTH, H, CELLS), np.uint32)
-for k in range(DEPTH):
-    black.plane[k] = planes[k].ctypes.data
-black.pitch = CELLS
+
+
+def buffer():
+    b, planes = Buffer(pitch=CELLS), np.zeros((DEPTH, H, CELLS), np.uint32)
+    for k in range(DEPTH):
+        b.plane[k] = planes[k].ctypes.data
+    so.aga_buffer(C.byref(b))
+    return b, planes
+
+
+black, planes = buffer()
+wrong = 0
+for by in 1, 2:
+    three = [buffer() for _ in range(3)]
+    for i, number in enumerate(range(0, count, by)):
+        so.aga_buffer(C.byref(black))
+        so.aga_picture(number, C.byref(black))
+        so.aga_picture(number, C.byref(three[i % 3][0]))
+        if (three[i % 3][1] != planes).any():
+            wrong += 1
+            print('%d, on the PC: what the buffer held is still there: WRONG' % number)
 
 places = list(range(0, count - 3, step))
 random.Random(1).shuffle(places)
-wrong = n = 0
+n = 0
 for p in places:
     for number in p, p + 1, p + 3:
         b = n % 3
@@ -84,5 +102,5 @@ for p in places:
         if off:
             wrong += 1
             print('%d: %d longs off: WRONG' % (number, off))
-print('%d pictures of the 68k for AGA, in %d planes%s' % (n, DEPTH, '' if wrong else ', all the same to the bit'))
+print('%d pictures of the 68k for AGA, in %d planes, and the film in order%s' % (n, DEPTH, '' if wrong else ': all the same to the bit'))
 sys.exit(wrong > 0)
