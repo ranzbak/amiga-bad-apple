@@ -1,3 +1,5 @@
+Waits for: the board (B08). If the 19 pictures at 56, 63 and 110 s are late there: a clock limit for AGA in the converter
+
 # B07 AGA
 
 **Goal:** 320x240 on a PAL screen, OS off, three buffers, Paula with the module. Last (Paul). From Garden's `src/aga.c` and its screen. How many planes: counted, as there (error against KB to chip RAM). Whether the blitter helps: `BlitTest` on the board (Garden's E06).
