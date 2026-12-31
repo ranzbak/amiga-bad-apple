@@ -36,7 +36,7 @@ static __attribute__((noinline)) void put_pixels(u32 *was, int at, const u32 *c)
 	for (i = 0; i < 8; i++) d[i] = u4((const u8 *)(c + i));
 	c2p32(d);
 	for (i = 0; i < 8; i++) to[c2p_plane[i]] = d[i];
-	for (i = 0; i < DEPTH; i++) h = (h ^ to[i]) * 0x9e3779b1 + (h >> 15);
+	for (i = 0; i < DEPTH; i++) { h = (h ^ to[i]) * 0x9e3779b1; h ^= h >> 15; }      /* each step gives another h for another long, and its upper bits go down: else cells that differ in the first pixels had the same one */
 	h |= 0x80000000;                        /* tells it from a colour */
 	TALLY(aga_mixed, 1);
 	if (*was != h) put(was, at, to, h);

@@ -34,7 +34,39 @@ The fifth plane costs 2.8 KB a picture, about 0.07 M clocks, and it does not dec
 
 The palette is the same for the whole film and stands in the copper lists; nothing is written there while the film runs. Colour 0 is black, for the borders show it; 31 is white.
 
-SPEED
+## What a picture costs
+Millions of clocks at 113.44 MHz: 2.27 are 1/50 s, 4.54 are 1/25 s. 2026-12-31, `make costs`, which has the whole table by part.
+
+| | 50 % | 95 % | worst | |
+|---|---|---|---|---|
+| CPU, simulated | 0.84 | 1.63 | 3.17 | |
+| to chip RAM | 0.35 | 0.68 | 1.15 | |
+| CPU x 1.22, and that | 1.38 | 2.64 | 4.69 | picture 2806, at 56.1 s |
+
+- **Simulated:** the CPU's clocks of the 18 pictures in `tools/bench/clocks_aga.txt`, the dearest among them, on the AP68080 in RTL with the board's memory. Each buffer has what it has in the film.
+- **Fitted:** those of the others, a sum over what is counted in them: 491 clocks for a cell of more than one colour, 398 for a line of an outline, 136 for a span, 21 for a ramp in a row, 9 for its pixel. That is 1 % off for the simulated ones in the middle and 4 % at most.
+- **Counted:** the longs to chip RAM, for a show of 25 pictures a second (for 1/50 s: of 50). 96 clocks each: 4.7 MB/s, the lower end of what the board gives while a screen is shown. Masagin's screen of eight planes had 77 on the board. That the CPU works on while a long is under way is not counted.
+- CPU x 1.22 is what Masagin and Garden took on the board. **An estimate for the board; nothing here has been measured on it.**
+
+**Within 1/50 s: 87.5 % of the pictures. Within 1/25 s: all but 5**, and those by 3 % at most: 2806 (56.1 s) and 5513 to 5516 (110.3 s). With 77 clocks for a long it is all of them. A buffer is shown at a vertical blank only, so a picture that takes longer than 1/50 s is seen for two frames.
+
+| part | over 1/50 s | worst | why |
+|---|---|---|---|
+| the tree, 62.5 to 64 s | 75 % | 4.53 | 1500 corners of twigs |
+| girl with the crystal wings, 49 to 57 s | 65 % | 4.69 | double images in smears: over 20 ramps in a row |
+| three players; swords; two girls; yin and yang | 32 to 44 % | 4.16 | smears |
+| the moon, 97 to 111 s | 26 % | 4.69 | the glow, and the hands before it in double images |
+| all others | 19 % at most, most of them under 8 | 3.85 | |
+
+Of the dearest pictures' clocks a half goes into the outlines' rows (`src/film.c`), a third into bytes and planes, a fifth to chip RAM. So what would help, if the board asks for it, in this order: a limit for AGA's clocks in the converter, as there is one for the 3D engine (`MOST` in `tools/vector.c`: it makes the few dear pictures coarser and costs nothing here);
+four planes (0.06 to 0.1 M a picture less); the row loop of `src/film.c` in assembler. The blitter has little to take over: what goes to chip RAM is the smallest part, and it is soft edges, not areas.
+
+## How it is checked
+- `tools/agacheck.py`: the 68k's code in the emulator Unicorn, with three buffers in turn, gets pictures from all over the film out of order, with some left out, and its planes are the same to the bit as those that the PC draws into a black buffer: 84 pictures in `make test`, CHECKED in `make check`.
+- `tools/playaga.c` with sanitizers, 700 pictures over the whole film in `make test`; and by hand 3600 pictures out of 12 broken files: no access outside its memory.
+- `make planes` compares every picture with the film made as small: the table above.
+- `make film-aga`: the film on the left, AGA on the right, with the sound.
+- The whole film in FS-UAE: plan, B07.
 
 ## The screen and the way back
 From Garden, and that from Masagin. The OS opens a screen of 320x256 in five planes with the palette and three buffers; the program copies its copper list once for each buffer with that buffer's planes, and takes the machine over: `LoadView(NULL)`, `OwnBlitter()`, `Forbid()`, own interrupts of level 2 (keys) and 6 (CIA-B: the sound's timer, and the mouse button).
