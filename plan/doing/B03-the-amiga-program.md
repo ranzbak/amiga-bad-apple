@@ -18,3 +18,5 @@
 - Its speeds mean nothing. Memory (added up): 46 MB with AHI, 17 MB with Paula, beside three pictures of 0.6 MB on the card.
 - Since 1e022a0 a crowded picture is drawn in parts, so for those "lists" in STATS has most of the engine's time in it, too.
 - Started as Workbench does it (a WBStartup message, no shell; by a small program of the test, not by a click): text in a window of its own, the film, Esc; and with a file missing the message in a requester.
+- The whole film once more with 1e022a0 and its data (6,682,986 bytes): 10802 pictures, to the end, the memory all there afterwards. All arguments, Esc and the messages were seen; F1 and F10 by a build that takes them from other keys, since the emulator's script does not pass on function keys.
+- Not tried: a real click on the icon, the mouse button, Ctrl-C, the raster of the card, a real Toccata; and nothing is known of the speed. Those are B08's, with `BadApple STATS`.
