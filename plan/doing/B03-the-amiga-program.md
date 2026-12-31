@@ -15,4 +15,4 @@
 - The parts of STATS are chosen by a sheet of the film with a picture for each second.
 - 2026-12-31, FS-UAE (031b2bd, data of 23c248a): the whole film with sound through the Toccata, 10714 pictures, to the end; the memory is all there afterwards (three runs, `Avail FLUSH` the same after each). 558 screen pictures of it, one in two seconds: each is the film's own of that second within 4 of 255 on average (32x24 cells). Seen beside the film: the stars around the broom (18 to 25 s) are missing and the glow of the moon has steps: both are the converter's.
 - Messages seen: no `badapple.dat`, a wrong one, no `badapple.snd`, 16 MB of memory, no Picasso96, no FPU, FROM too large. With 32 MB Paula plays by itself.
-- Its speeds mean nothing. Memory: 45.6 MB with AHI, 16.6 MB with Paula, beside three pictures of 0.6 MB on the card.
+- Its speeds mean nothing. Memory (added up): 46 MB with AHI, 17 MB with Paula, beside three pictures of 0.6 MB on the card.
