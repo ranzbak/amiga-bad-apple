@@ -1,3 +1,5 @@
+Waits for: the board (B08)
+
 # B04 The film's own track, 16 bits
 
 **Goal:** the track through AHI, and as 8 bits on Paula, as Garden has it (`adpcm.h`, `mkmusic.c`, 9.7 MB). With B03.

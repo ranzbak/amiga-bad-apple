@@ -1,3 +1,5 @@
+Waits for: the board (B08)
+
 # B03 The program for the Amiga, RTG
 
 **Goal:** `BadApple`, from Garden's `src/amiga.c`: P96 640x480 at 16 bits, three buffers, 50 pictures a second at most, the picture follows the sound. Needs B02's interface; may begin when that stands.
