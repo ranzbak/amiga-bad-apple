@@ -496,7 +496,7 @@ static void say_part(const char *name, const struct Part *p)
 	if (cpu) { a[5] = a[7]; a[6] = a[8]; a[7] = a[9]; a[8] = a[10]; }
 	if (p->longs) {                         /* AGA */
 		TENTHS(9, (LONG)(p->longs * (40 / 1024.f) / p->n + .5f));
-		VPrintf((STRPTR)"%-12s %2ld.%ld fps, drawing %2ld.%ld ms; slowest %3ld.%ld at %3ld.%ld s; %2ld.%ld KB to chip RAM\n", a);
+		VPrintf((STRPTR)"%-12s %2ld.%ld fps, drawing %2ld.%ld ms; slowest %3ld.%ld at %3ld.%ld s; %2ld.%ld KB\n", a);
 	} else VPrintf((STRPTR)(cpu ? "%-12s %2ld.%ld fps, drawing %2ld.%ld ms; slowest %3ld.%ld at %3ld.%ld s\n" : "%-12s %2ld.%ld fps, lists %2ld.%ld ms, engine %2ld.%ld; slowest %3ld.%ld at %3ld.%ld s\n"), a);
 }
 
