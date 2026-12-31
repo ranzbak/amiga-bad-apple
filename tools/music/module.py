@@ -3,7 +3,7 @@ A bar is 32 rows of 3 ticks. The first pattern is the film's silence: 58 rows of
 import struct,sys
 from grid import *
 from scipy.signal import resample
-PAL=3546895; rng=np.random.default_rng(1); m=song().mean(1).astype(np.float64); voice=np.load(TMP+'voice.npy').astype(float); rest=np.load(TMP+'rest.npy').astype(float); voice[32*B:]*=1.2      # there the way it is taken out leaves a fifth behind
+PAL=3546895; rng=np.random.default_rng(1); m=song().mean(1).astype(np.float64); voice=np.load(TMP+'voice.npy').astype(float); rest=np.load(TMP+'rest.npy').astype(float); voice[int(31.7*B):]*=1.2      # there the way it is taken out leaves a fifth behind
 INS=[]                                                     # name, wave, loop start or None, gain
 def rs(z,per):                                             # to the rate of this period
     n=int(round(len(z)*PAL/per/FS)); q=np.fft.rfft(z); f=np.arange(len(q))/len(z)*FS*per/PAL; return resample(np.fft.irfft(q/np.sinc(np.minimum(f,.5)),len(z)),n)     # Paula holds each value: 3.9 dB less at the top, put back here
@@ -30,14 +30,15 @@ def least(bars,n=1,off_=0):                                # the same bar from m
     W/=np.sqrt((W**2).sum(0)); W[:,f<250]=0; W[0,f<250]=1; y=istft((Z*W).sum(0),FS,nperseg=1024,noverlap=768)[1]; return np.clip(y[4800:4800+int(n*B)],-1.05,1.05)
 def sq(z,per=PB): return rs(np.r_[z,np.zeros(4800)],per)[:int(round(len(z)*PAL/per/FS))]
 e=lambda y: fade(y,0,40)
-y,M1C=join(e(cut(m,66,1,PB)),e(cut(m,64,.5,PB))); M1=ins('riff E flat',y)
+late=lambda y: np.r_[np.zeros(8),y[:-8]]                    # see HALF
+y,M1C=join(late(e(cut(m,66,1,PB))),e(cut(m,64,.5,PB))); M1=ins('riff E flat',y)
 y,M2B=join(e(cut(m,65,1,PB)),e(sq(least((95,39),.5,.5))),e(cut(m,63.5,.5,PB))); M2X=ins('riff E flat, to G flat',y)     # with it: a roll, and the half bar that ends a part
 y,M2A=join(e(cut(m,67,1,PB)),e(sq(least((35,91,43,99),.5,.5))),e(cut(m,71.5,.5,PB))); M2Y=ins('riff E flat, to A flat',y)
-y,BBC=join(e(sq(least((30,26,36,82,86,92)))),e(sq(least((32,88),.5)))); BB=ins('riff B',y)
+y,BBC=join(late(e(sq(least((30,26,36,82,86,92))))),e(sq(least((32,88),.5)))); BB=ins('riff B',y)
 y,CSA=join(e(sq(least((33,37,89,93)))),e(sq(least((19,27,75,83),.5,.5))),e(sq(least((23,79),.5,.5)))); CS=ins('riff D flat',y)
 PD=219; y,D1C=join(e(cut(m,10,1,PD)),e(cut(m,8,.5,PD))); D1=ins('riff E flat, dark',y)
 D2X=ins('dark, to G flat',e(cut(m,9,1,PD))); D2Y=ins('dark, to A flat',e(cut(m,11,1,PD)))
-HALF,HALFD=67,55                                           # half a bar, 17152 for 17135 bytes: 0.9 ms early; the dark ones 14080 for 14083
+HALF,HALFD=67,55                                           # half a bar, 17152 for 17135 bytes, so those two begin 8 bytes late: 0.4 ms late, then 0.5 early; the dark ones 14080 for 14083
 # ---------------------------------------------------- the opening and the end
 k=np.median([bar(m,b+.25)[:19200] for b in range(1,7)],0); KICK=ins('kick',fade(sq(k[:16800]),0,1500))
 u=np.arange(240)/240
@@ -47,16 +48,16 @@ KC=ins('kick and crash',fade(cut(m,0,.25,PB),0,200))
 PH=226; op=np.median([bar(m,b,1) for b in (2,3,4,5)],0); kk=np.zeros(B+9600)
 for q in range(4): kk[q*19200:][:16800]+=k[:16800]*np.r_[np.ones(15000),np.linspace(1,0,1800)]
 HAT=ins('hats and bongo',fade(rs(np.r_[band(op-kk[:B],160)[:57600],np.zeros(4800)],PH)[:int(57600*PAL/PH/FS)],100,300))
-z=band(m[off(0)+3000:off(0)+18000],1300)
+z=band(bar(m,7+5.1/16,2.8/16),900)                         # from the swell of bar 7
 def loopit(z,xf):                                          # the end runs over into the start; the bass is in step there, the rest is not
     k=np.arange(xf)/xf; n=len(z)-xf; y=z[:n].copy(); lo=band(z,None,170); hi=z-lo; y[:xf]=lo[:xf]*k+lo[n:]*(1-k)+hi[:xf]*np.sqrt(k)+hi[n:]*np.sqrt(1-k); return y
-NO=ins('noise',rs(loopit(z,3000),PB),0)
-PE=226; z=bar(m,121.5,2.4); lo=int(B); z=z[:lo+9600]; z=loopit(z,9600); END=ins('last chord',rs(z,PE),0)
+NO=ins('noise',rs(loopit(z[:len(z)//2*2],3000),PB),0)
+PE=226; z=bar(m,121.5,2.4); lo=int(B); z=z[:lo+9600]; z=loopit(z,9600); END=ins('last chord',1.35*rs(z,PE),0)
 # ---------------------------------------------------- the pads of the parts without drums, with their bass: loops
 PP=240
 def pad(name,b,n,f): 
     z=bar(rest,b,n)[3000:-1500]; per=FS/f; xf=int(round(round(9000/per)*per)); n=int((len(z)-xf)//per*per)+xf; y=loopit(z[:n],xf); lo=band(np.r_[y,y,y],None,170)[len(y):][:len(y)]; k=np.where((lo[:-1]<0)&(lo[1:]>=0))[0]; k=k[abs(y[k]).argmin()] if len(k) else 0      # it starts where the bass crosses zero
-    return ins(name,1.35*rs(np.roll(y,-k),PP),0)      # 1.35: left and right are not in step
+    return ins(name,1.25*rs(np.roll(y,-k),PP),0)      # 1.25: left and right are not in step
 hz=lambda note:440*2**((note-69)/12)
 AB=pad('pad B, thin',52,1,hz(35)); AD=pad('pad E flat, thin',54,1.3,hz(39)); FB=pad('pad B, full',60,1,hz(35)); FD=pad('pad E flat, full',58,1.6,hz(39))
 # ---------------------------------------------------- the voice
@@ -73,7 +74,7 @@ def sing(a,b,per,parts):
         if r==a: y=fade(y,60)
         if q==b: y=fade(y,0,300)
         VO.append((ins(f'voice {len(VO)+1}',y),r,q-r,per)); left-=1; r=q
-sing(0,int(31.7*32),302,5); sing(32*32,int(47.6*32),285,3); sing(48*32,64*32,285,3)
+sing(0,31*32+23,302,5); sing(31*32+23,47*32+20,285,3); sing(48*32+8,48*32+16*33,285,3)      # rows of voice.npy: bars 16-63, then 103.5-119
 # ==================================================== the song
 N=126*32; song_=[[[0,0,0,0] for _ in range(N)] for _ in range(4)]
 top=max(abs(y).max() for _,y,_ in INS); VOL=[64*abs(y).max()/top for _,y,_ in INS]
@@ -130,11 +131,11 @@ for p,up,vs in ((48,0,((AB,AD),(FB,FD))),(104,1,((FB,FD),(AB,AD)))):
     for b in (p,p+8) if p==104 else (p,): s=vs[(b-p)//8][0]; per=semi(PP,up); put(3,b,0,KC,PB); put(3,b,8,s,per,at=apart(s,8*ROW/FS*PAL/per))
 both(63,0,vol=0)
 for i,r,n,per in VO:
-    b=r/32; b=b+16 if b<48 else b+56
-    for d in (0,56) if b<48 else (0,):
+    b=r/32; b=b+16 if b<48 else b+55.5
+    for d in (0,56) if b<47.7 else (0,):
         for c in (0,1): put(c,b+d,0,i,per)
 for c in (0,1): put(c,120,0,KC,PB)
-both(120,0,END,PE); both(124,0,vol=0)
+put(2,120,0,END,PE); put(3,120,0,END,PE,at=40); both(124,0,vol=1); both(124,8,vol=0)        # its echo
 # ---- noise where a channel is free: as loud as the song's own, row by row
 hi=band(m,7000,9700); yn=INS[NO-1][1]; nl=np.sqrt((sosfiltfilt(butter(4,[7000,9700],'band',fs=PAL/PB,output='sos'),np.tile(yn,3))**2).mean())
 def noise(c,a,e,g=1.3):
@@ -150,7 +151,6 @@ for c in (0,1): noise(c,120.25,121.5)
 pats,order=[],[]
 def cell(p,i,e,x): return struct.pack('>HBB',(i&0xF0)<<8|p,(i&15)<<4|e,x)
 lead=[[[0,0,0,0] for _ in range(64)] for _ in range(4)]; lead[0][0]=[0,0,0xF,1]; lead[0][58]=[0,0,0xF,3]; lead[1][0]=[0,0,0xF,138]
-k=103*32+22; free=[c for c in range(4) if song_[c][k][2]==0==song_[c][k+1][2]]; song_[free[0]][k][2:]=[0xF,4]; song_[free[0]][k+1][2:]=[0xF,3]     # the recording's jump of a tick
 S=[lead[c]+song_[c] for c in range(4)]; assert len(S[0])%64==0,len(S[0])
 for q in range(0,len(S[0]),64):
     b=b''.join(cell(*S[c][k]) for k in range(q,q+64) for c in range(4))

@@ -32,7 +32,13 @@ def moving(a,n=16,N=4096,H=512,q=30):
             i=np.where((tt>=(k+c if k+c else -1))&(tt<(k+e if k+e<n else n+1)))[0]; back[:,i]=np.percentile(E[:,i],q,axis=1)[:,None]*1.6
     return band(inv(X*np.clip(1-back/(E+1e-14),0,1),N,H,len(x)),215,None,6).astype(np.float32)[N:N+n*B]
 v2,v3=moving(48),moving(104); k=int(15.48*B); v2[k:]*=np.linspace(1,0,1200).tolist()+[0]*(len(v2)-k-1200)      # then the riff comes back
-voice=np.r_[v1,v2,v3]; np.save(TMP+'voice.npy',voice)
+# ---- the first word of both begins before the bar, over the band: the same half bar without it tells what the band does there
+def early(b,like,start):                                   # half a bar from b, silent till start (in bars)
+    N,H=1024,256; q=lambda b: bar(m,b+.49,.5,int(.49*B)+N,N-int(.49*B)); X=fwd(q(b),N,H); E=gaussian_filter(abs(X)**2,(1.,1.2)); back=np.max([gaussian_filter(abs(fwd(q(c),N,H))**2,(3.,3.)) for c in like],0)
+    v=band(inv(X*np.clip(1-1.5*back/(E+1e-14),0,1),N,H,B//2+2*N),330)[N:N+B//2].astype(np.float32); return v*np.clip((np.arange(B//2)/B-start)*64,0,1).astype(np.float32)
+e1=early(47.5,(71.5,39.5,95.5),.22); e2=early(103.5,(63.5,),.27); print('first words, level by 16ths:',*(' '.join(f'{db(e[k*4800:k*4800+4800]):.0f}' for k in range(8)) for e in (e1,e2)))
+v1[int(31.5*B):]=v1[int(31.5*B):]+e1
+voice=np.r_[v1,v2,e2,v3]; np.save(TMP+'voice.npy',voice)
 rest=m.copy()
 def off_(v,b,n):
     i=int(round(off(b)+b*B)); w=v.copy(); w[:200]*=np.linspace(0,1,200); w[-200:]*=np.linspace(1,0,200); rest[i:i+len(w)]-=w

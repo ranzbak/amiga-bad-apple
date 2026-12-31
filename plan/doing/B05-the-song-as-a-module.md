@@ -17,3 +17,10 @@
 - Tables: notes, onsets, clicks, size by instrument.
 - In the player no effect that is not tested; the player's changes with a test.
 - Paul's ear decides.
+
+## Notes
+**2026-12-31** First whole version, `make -f music.mk music`; how and what in `docs/music.md`. 1,987,796 bytes, 30 samples, 42 patterns.
+- The plan's guess was right and better than that: bars 72-103 have the *same recording* of the voice as 16-47, so voice and synths come apart by what the two takes share. The last part is the first quiet part half a tone up, with other singing.
+- First tries that were wrong: the voice laid 320 samples off (the recording jumps 7 ms at bar 16), found because the "band" was louder with the voice off than on; bass lost by mixing six takes of a bar (now from one); a one-shot sample whose first word is not 0 hums when it is over; a roll played where the song has two long notes (bar 103), seen only in the pictures; both first words before bars 48 and 104 missing, seen only in the pictures.
+- **Differs from the goal:** the riff is whole bars with the drums inside, not single notes. Voice left and right leaves two channels for everything else.
+- Open: Paul's ear; the board; copying the voice to chip RAM while it plays (B03).
