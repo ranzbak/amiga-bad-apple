@@ -1,4 +1,4 @@
-Waits for: the board (B08)
+Done 2026-12-31: board run on i4a, docs/board.md; Paul: sound and images perfect
 
 # B04 The film's own track, 16 bits
 

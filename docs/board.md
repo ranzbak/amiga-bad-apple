@@ -23,5 +23,5 @@ Paul's photo of `BadApple STATS`, the whole film. Times in ms.
 
 - 10,839 pictures; longer than 1/50 s: 321 (3.0 %), than 1/25 s: none. Paul's goal, 50 fps and none under 25, is met: the slowest picture is 28 fps. Expected were 4.0 % and none.
 - 50.1 frames a second by the card's raster; flip and wait 8.3 ms a picture; loading took 23.2 s.
-- Played by Natty, 219.4 s of film in 218.320 s (its period of 80 is 0.5 % fast); 0.1 % of the processor. How it sounds, and whether the picture trembles anywhere: Paul has not said yet.
+- Played by Natty, 219.4 s of film in 218.320 s (its period of 80 is 0.5 % fast); 0.1 % of the processor. Paul: "Sound and images perfect".
 - The photo is not sharp: a last digit may be read wrong.
