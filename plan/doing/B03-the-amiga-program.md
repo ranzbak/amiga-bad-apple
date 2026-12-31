@@ -16,3 +16,5 @@
 - 2026-12-31, FS-UAE (031b2bd, data of 23c248a): the whole film with sound through the Toccata, 10714 pictures, to the end; the memory is all there afterwards (three runs, `Avail FLUSH` the same after each). 558 screen pictures of it, one in two seconds: each is the film's own of that second within 4 of 255 on average (32x24 cells). Seen beside the film: the stars around the broom (18 to 25 s) are missing and the glow of the moon has steps: both are the converter's.
 - Messages seen: no `badapple.dat`, a wrong one, no `badapple.snd`, 16 MB of memory, no Picasso96, no FPU, FROM too large. With 32 MB Paula plays by itself.
 - Its speeds mean nothing. Memory (added up): 46 MB with AHI, 17 MB with Paula, beside three pictures of 0.6 MB on the card.
+- Since 1e022a0 a crowded picture is drawn in parts, so for those "lists" in STATS has most of the engine's time in it, too.
+- Started as Workbench does it (a WBStartup message, no shell; by a small program of the test, not by a click): text in a window of its own, the film, Esc; and with a file missing the message in a requester.
