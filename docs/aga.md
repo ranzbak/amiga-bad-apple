@@ -40,24 +40,24 @@ Millions of clocks at 113.44 MHz: 2.27 are 1/50 s, 4.54 are 1/25 s. 2026-12-31, 
 
 | | 50 % | 95 % | worst | |
 |---|---|---|---|---|
-| CPU, simulated | 0.84 | 1.63 | 3.17 | |
+| CPU, simulated | 0.87 | 1.70 | 3.25 | |
 | to chip RAM | 0.35 | 0.68 | 1.15 | |
-| CPU x 1.22, and that | 1.38 | 2.64 | 4.69 | picture 2806, at 56.1 s |
+| CPU x 1.22, and that | 1.42 | 2.72 | 4.85 | picture 5515, at 110.3 s |
 
 - **Simulated:** the CPU's clocks of the 18 pictures in `tools/bench/clocks_aga.txt`, the dearest among them, on the AP68080 in RTL with the board's memory. Each buffer has what it has in the film.
-- **Fitted:** those of the others, a sum over what is counted in them: 491 clocks for a cell of more than one colour, 398 for a line of an outline, 136 for a span, 21 for a ramp in a row, 9 for its pixel. That is 1 % off for the simulated ones in the middle and 4 % at most.
+- **Fitted:** those of the others, a sum over what is counted in them: 561 clocks for a cell of more than one colour, 398 for a line of an outline, 145 for a span, 21 for a ramp in a row, 9 for its pixel. That is 1 % off for the simulated ones in the middle and 4 % at most.
 - **Counted:** the longs to chip RAM, for a show of 25 pictures a second (for 1/50 s: of 50). 96 clocks each: 4.7 MB/s, the lower end of what the board gives while a screen is shown. Masagin's screen of eight planes had 77 on the board. That the CPU works on while a long is under way is not counted.
 - CPU x 1.22 is what Masagin and Garden took on the board. **An estimate for the board; nothing here has been measured on it.**
 
-**Within 1/50 s: 87.5 % of the pictures. Within 1/25 s: all but 5**, and those by 3 % at most: 2806 (56.1 s) and 5513 to 5516 (110.3 s). With 77 clocks for a long it is all of them. A buffer is shown at a vertical blank only, so a picture that takes longer than 1/50 s is seen for two frames.
+**Within 1/50 s: 85 % of the pictures. Within 1/25 s: all but 19 of the 10,973**, and those by 7 % at most: 2 at 56.1 s, 6 at 63 s, 11 at 110.3 s. With 77 clocks for a long it is 88.5 % and all but 4. The hash that edges do not fool took 3 % of it: with the old one there were 5. A buffer is shown at a vertical blank only, so a picture that takes longer than 1/50 s is seen for two frames.
 
 | part | over 1/50 s | worst | why |
 |---|---|---|---|
-| the tree, 62.5 to 64 s | 75 % | 4.53 | 1500 corners of twigs |
-| girl with the crystal wings, 49 to 57 s | 65 % | 4.69 | double images in smears: over 20 ramps in a row |
-| three players; swords; two girls; yin and yang | 32 to 44 % | 4.16 | smears |
-| the moon, 97 to 111 s | 26 % | 4.69 | the glow, and the hands before it in double images |
-| all others | 19 % at most, most of them under 8 | 3.85 | |
+| the tree, 62.5 to 64 s | 76 % | 4.62 | 1500 corners of twigs |
+| girl with the crystal wings, 49 to 57 s | 72 % | 4.81 | double images in smears: over 20 ramps in a row |
+| three players; swords; two girls; yin and yang | 36 to 47 % | 4.28 | smears |
+| the moon, 97 to 111 s | 30 % | 4.85 | the glow, and the hands before it in double images |
+| all others | 19 % at most, most of them under 12 | 3.99 | |
 
 Of the dearest pictures' clocks a half goes into the outlines' rows (`src/film.c`), a third into bytes and planes, a fifth to chip RAM. So what would help, if the board asks for it, in this order: a limit for AGA's clocks in the converter, as there is one for the 3D engine (`MOST` in `tools/vector.c`: it makes the few dear pictures coarser and costs nothing here);
 four planes (0.06 to 0.1 M a picture less); the row loop of `src/film.c` in assembler. The blitter has little to take over: what goes to chip RAM is the smallest part, and it is soft edges, not areas.
