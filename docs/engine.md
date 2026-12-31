@@ -46,14 +46,14 @@ If it is minded, `tools/vector.c` can mix the two pictures of the film that are 
 ## What a picture costs
 In millions of clocks at 113.44 MHz: 2.27 are 1/50 s, 4.54 are 1/25 s. 2026-12-31, `make costs`, which has the whole table by part.
 - **Engine:** *calculated* for all pictures: the clocks of a span as they were *measured* on the board (Masagin's CardCost), and 24 for its registers (measured with Garden).
-- **CPU:** *simulated* on the AP68080 in RTL for 17 pictures, the dearest among them (`tools/bench/clocks.txt`); *fitted* for the others by what they have to do: 173 for a ramp in a row, 338 for a line (a corner has two), 18 for a span, 5 for each change of order, 57,000 for a picture. That is 1 % off for the simulated ones in the middle and 3 % at most.
+- **CPU:** *simulated* on the AP68080 in RTL for 17 pictures, the dearest among them (`tools/bench/clocks.txt`); *fitted* for the others by what they have to do: 167 for a ramp in a row, 339 for a line (a corner has two), 20 for a span, 7 for each change of order, 56,000 for a picture. That is 1 % off for the simulated ones in the middle and 3 % at most.
 - **The sum:** engine + CPU x 1.22, for the board's memory is that much slower than the simulator's (measured with Masagin and Garden). *An estimate for the board; nothing here has been measured on it.*
 
 | | 50 % | 95 % | worst | |
 |---|---|---|---|---|
 | engine | 0.55 | 0.73 | 1.12 | |
-| CPU, simulated | 0.63 | 1.25 | 2.70 | within 1.5 for 96.2 % |
-| both, CPU x 1.22 | 1.32 | 2.23 | 4.26 | |
+| CPU, simulated | 0.63 | 1.25 | 2.71 | within 1.5 for 96.2 % |
+| both, CPU x 1.22 | 1.32 | 2.23 | 4.28 | |
 
 **Within 1/50 s: 96.0 % of the pictures. Within 1/25 s: all.** The converter sees to that: it makes a picture coarser until it fits (docs/data.md). So 500 pictures lie between 2.20 and 2.27, and if the board is 3 % slower than this, 92 % are within 1/50 s instead of 96.
 
@@ -61,9 +61,9 @@ The 440 pictures over 1/50 s:
 
 | part | over 1/50 s | worst | why |
 |---|---|---|---|
-| the tree, 62.5 to 64 s | 59 % | 4.20 | 1600 corners of twigs, all at once |
+| the tree, 62.5 to 64 s | 59 % | 4.24 | 1600 corners of twigs, all at once |
 | girl with the crystal wings, 49 to 57 s | 22 % | 4.25 | the wings as double images in smears: up to 20 ramps in a row |
-| three players, moon, sparks, two girls | 13 to 17 % | 4.26 | smeared double images; the moon's glow in 25 steps |
+| three players, moon, sparks, two girls | 13 to 17 % | 4.28 | smeared double images; the moon's glow in 25 steps |
 | all others | 10 % at most | 3.69 | |
 
 What would help there, if the board asks for it: `SMOOTH`, `MOST` and `WORTH` in `tools/vector.c` (coarser pictures; costs nothing on the Amiga); after that, the row loop of `src/film.c` in assembler. AMMX is not needed.
