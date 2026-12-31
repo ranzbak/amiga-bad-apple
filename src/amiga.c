@@ -1,4 +1,4 @@
-/* Bad Apple!! on the Amiga: a Picasso96 screen of 16 bits on which the 3D engine draws, with the OS alive, or AGA with the system taken over (takeover.h) and the CPU drawing; the sound through AHI or from Paula,
+/* Bad Apple!! on the Amiga: a Picasso96 screen of 16 bits on which the 3D engine draws or the CPU, with the OS alive, or AGA with the system taken over (takeover.h) and the CPU drawing; the sound through AHI or from Paula,
    the clock that the picture follows; and the way out. From Elemental Square Garden, src/amiga.c: e242b08 */
 #pragma pack(push, 2)                           /* -malign-int is for our own: the system's structures have longs at any even address */
 #include <exec/exec.h>
@@ -22,7 +22,7 @@
 #include <proto/timer.h>
 #include <proto/utility.h>
 #pragma pack(pop)
-#include "engine.h"
+#include "cpu.h"
 #include "aga.h"
 #include "machine.h"
 #include "adpcm.h"
@@ -380,7 +380,7 @@ static void fps_set(int n)                      /* in tenths */
 		fps_bits[k + 1] = b;
 	}
 }
-static void digits(u8 *to, long bpr)            /* when the engine has ended */
+static void digits(u8 *to, long bpr)            /* when the picture is drawn: in rows 4 to 31 */
 {
 	int y, n;
 	for (y = 0; y < 28; y++) {
@@ -388,11 +388,12 @@ static void digits(u8 *to, long bpr)            /* when the engine has ended */
 		for (n = 15; n >= 0; n--) { d[0] = d[1] = fps_bits[y / 4] >> n & 1 ? ~0UL : 0; d += 2; }
 	}
 }
-static int black(int b)                         /* all of a buffer. 0: this is no screen for the engine */
+static int cpu;                                 /* the CPU draws: NOHONIG, or there is no 3D engine */
+static int black(int b)                         /* all of a buffer. 0: this is no screen for whoever draws */
 {
 	struct RenderInfo ri;
 	const LONG lock = p96LockBitMap(sb[b]->sb_BitMap, &ri);
-	const int ok = lock && ri.RGBFormat == R5G6B5 && sees(ri.Memory, H * (long)ri.BytesPerRow);
+	const int ok = lock && ri.RGBFormat == R5G6B5 && (cpu || sees(ri.Memory, H * (long)ri.BytesPerRow));
 	int x, y;
 	if (ok) for (y = 0; y < H; y++) { volatile ULONG *d = (ULONG *)(ri.Memory + y * (long)ri.BytesPerRow); for (x = W / 2; x; x--) *d++ = 0; }
 	if (lock) p96UnlockBitMap(sb[b]->sb_BitMap, lock);
@@ -475,10 +476,11 @@ static void say_part(const char *name, const struct Part *p)
 	LONG a[11];
 	if (!p->n) return;
 	a[0] = (LONG)name; TENTHS(1, (LONG)(10.f * efreq * p->n / p->all + .5f)); TENTHS(3, MS(p->lists, p->n)); TENTHS(5, MS(p->engine, p->n)); TENTHS(7, MS(p->slowest, 1)); TENTHS(9, (LONG)(10 * p->at));
-	if (p->longs) {
-		TENTHS(5, (LONG)(p->longs * (40 / 1024.f) / p->n + .5f));
-		VPrintf((STRPTR)"%-12s %2ld.%ld fps, drawing %2ld.%ld ms, %2ld.%ld KB to chip RAM; slowest %3ld.%ld ms at %3ld.%ld s\n", a);
-	} else VPrintf((STRPTR)"%-12s %2ld.%ld fps, lists %2ld.%ld ms, engine %2ld.%ld; slowest %3ld.%ld at %3ld.%ld s\n", a);
+	if (cpu) { a[5] = a[7]; a[6] = a[8]; a[7] = a[9]; a[8] = a[10]; }
+	if (p->longs) {                         /* AGA */
+		TENTHS(9, (LONG)(p->longs * (40 / 1024.f) / p->n + .5f));
+		VPrintf((STRPTR)"%-12s %2ld.%ld fps, drawing %2ld.%ld ms; slowest %3ld.%ld at %3ld.%ld s; %2ld.%ld KB to chip RAM\n", a);
+	} else VPrintf((STRPTR)(cpu ? "%-12s %2ld.%ld fps, drawing %2ld.%ld ms; slowest %3ld.%ld at %3ld.%ld s\n" : "%-12s %2ld.%ld fps, lists %2ld.%ld ms, engine %2ld.%ld; slowest %3ld.%ld at %3ld.%ld s\n"), a);
 }
 
 /* not inlined: it saves FPU registers before its first line, so go() looks for the FPU */
@@ -489,7 +491,7 @@ static __attribute__((noinline)) const char *run(int stats, long start, long sec
 	ULONG id = INVALID_ID, t0, t1, t2, t3, ft, begin, loading, ended, showing = 0, over50 = 0, over25 = 0, over20 = 0, busy = 0, idle;
 	long drawn = 0, fn = 0;
 	int b, k, lastb, viaahi, pictures, wide = W, high = H;
-	void *memory, *texture = 0;
+	void *memory, *texture;
 	const char *err;
 	float t = 0;
 
@@ -497,23 +499,23 @@ static __attribute__((noinline)) const char *run(int stats, long start, long sec
 	TimerBase = treq.tr_node.io_Device;
 	{ struct EClockVal v; efreq = ReadEClock(&v); }
 	per = efreq > 712000 ? 162 : 161;               /* NTSC, PAL */
-	if (!aga && *(volatile UWORD *)0xdff3ea == 12847 && (P96Base = OpenLibrary((STRPTR)"Picasso96API.library", 2))) id = p96BestModeIDTagList(mt);
-	if (id == (ULONG)INVALID_ID) {          /* AGA; by itself, too, if the card or the 3D engine is missing */
+	if (!aga && (P96Base = OpenLibrary((STRPTR)"Picasso96API.library", 2))) id = p96BestModeIDTagList(mt);
+	if (id == (ULONG)INVALID_ID) {          /* AGA; by itself, too, if there is no card for it */
 		if (!(GfxBase->ChipRevBits0 & GFXF_AA_ALICE)) SetChipRev(SETCHIPREV_BEST);              /* booted without SetPatch */
-		if (!(GfxBase->ChipRevBits0 & GFXF_AA_ALICE)) return aga ? "There is no AGA." :
-			"This demo needs Picasso96 with a 640x480 mode of 16 bits (R5G6B5) and the board's 3D engine (compatible with Maggie 3D), or AGA.";
+		if (!(GfxBase->ChipRevBits0 & GFXF_AA_ALICE)) return aga ? "There is no AGA." : "This demo needs Picasso96 with a mode of 640x480 with 16 bits (R5G6B5), or AGA.";
 		if (AvailMem(MEMF_CHIP) < AGA_CHIP) return "Not enough chip RAM: AGA needs 200 KB.";
 		aga = 1; wide = AGA_W; high = 256;
 		id = GfxBase->DisplayFlags & PAL ? LORES_KEY : PAL_MONITOR_ID | LORES_KEY;
 		if (ModeNotAvailable(id)) return "AGA needs a PAL screen, and there is no monitor file for it in DEVS:Monitors.";
 	}
+	cpu |= aga || *(volatile UWORD *)0xdff3ea != 12847;     /* there is no 3D engine (compatible with Maggie 3D) */
 
 	loading = eclock();
-	say("Loading the film ...\n");
+	say(cpu ? "The processor draws. Loading the film ...\n" : "The 3D engine draws. Loading the film ...\n");
 	if ((err = film_load())) return err;
-	if (!(memory = big(ENGINE_MEMORY)) || !aga && !(texture = big(ENGINE_TEXTURE))) return "Not enough memory for the film.";
-	if (!aga && !sees(texture, ENGINE_TEXTURE)) return "The 3D engine needs memory at 40000000 or above.";
-	if (!(pictures = aga ? aga_open(film, film_bytes, memory) : engine_open(film, film_bytes, memory, texture))) return "badapple.dat is damaged, or not made for this program.";
+	if (!(memory = big(cpu ? CPU_MEMORY : ENGINE_MEMORY)) || !(texture = big(ENGINE_TEXTURE))) return "Not enough memory for the film.";
+	if (!cpu && !sees(texture, ENGINE_TEXTURE)) return "The 3D engine needs memory at 40000000 or above. NOHONIG does without it.";
+	if (!(pictures = aga ? aga_open(film, film_bytes, memory) : cpu ? cpu_open(film, film_bytes, memory) : engine_open(film, film_bytes, memory, texture))) return "badapple.dat is damaged, or not made for this program.";
 	if (!paula && !aga) ahi_open();
 	say("Loading the sound (some 20 seconds) ...\n");
 	if ((err = sound_load())) return err;
@@ -536,7 +538,7 @@ static __attribute__((noinline)) const char *run(int stats, long start, long sec
 	if (blank) SetPointer(win, blank, 1, 16, 0, 0);
 	for (b = 0; b < 3; b++) if (!(sb[b] = AllocScreenBuffer(scr, NULL, b ? 0 : SB_SCREEN_BITMAP))) return "Not enough memory for three screens.";
 	if (aga) aga_buffers(high);
-	else for (b = 0; b < 3; b++) if (!black(b)) return "The screen is not R5G6B5 in memory that the 3D engine sees.";
+	else for (b = 0; b < 3; b++) if (!black(b)) return cpu ? "The screen is not R5G6B5." : "The screen is not R5G6B5 in memory that the 3D engine sees. NOHONIG does without it.";
 	SetTaskPri(FindTask(NULL), 5);
 	if (ahi ? !ahi_load() || ahi_control(play) : !paula_start()) return ahi ? "AHI does not play." : "Both CIA-B timers are in use.";
 	if (!aga) raster_find();
@@ -562,15 +564,15 @@ static __attribute__((noinline)) const char *run(int stats, long start, long sec
 		if (aga) { aga_picture((int)(t * FILM_RATE + .5f), buffer + b); t1 = t2 = eclock(); }
 		else {
 			if (!(lock = p96LockBitMap(sb[b]->sb_BitMap, &ri))) { b = lastb; WaitTOF(); continue; }
-			engine_picture(t, (u32)ri.Memory, ri.BytesPerRow);
+			if (cpu) cpu_picture(t, ri.Memory, ri.BytesPerRow, b); else engine_picture(t, (u32)ri.Memory, ri.BytesPerRow);
 			t1 = eclock();
-			ok = engine_run();
+			ok = cpu || engine_run();
 			t2 = eclock();
 		}
 		if (t2 - ft >= efreq) { fps_set((drawn - fn) * 10.f * efreq / (t2 - ft) + .5f); ft = t2; fn = drawn; }
 		if (aga) { if (fps_on) digits_aga(buffer + b); show(b); }
 		else {
-			if (ok && fps_on) digits(ri.Memory, ri.BytesPerRow);
+			if (ok && fps_on) { digits(ri.Memory, ri.BytesPerRow); if (cpu) cpu_forget(b, 4, 32); }
 			p96UnlockBitMap(sb[b]->sb_BitMap, lock);
 			if (!ok) return "The 3D engine did not end.";
 			next_frame();
@@ -644,7 +646,7 @@ int go(void)
 	struct Process *pr;
 	struct Message *wb = 0;
 	struct RDArgs *ra = 0;
-	LONG arg[6] = { 0 };
+	LONG arg[7] = { 0 };
 	const char *err = 0;
 	int rc = 20;
 
@@ -655,14 +657,15 @@ int go(void)
 	GfxBase = (struct GfxBase *)OpenLibrary((STRPTR)"graphics.library", 39);
 	if (DOSBase && IntuitionBase && GfxBase) {
 		UtilityBase = (struct UtilityBase *)DOSBase->dl_UtilityBase;
-		if (!wb && !(ra = ReadArgs((STRPTR)"STATS/S,FROM/N,TIME/N,PAULA/S,HELP/S,AGA/S", arg, NULL))) PrintFault(IoErr(), (STRPTR)"BadApple");
-		else if (arg[4]) {
+		if (!wb && !(ra = ReadArgs((STRPTR)"STATS/S,FROM/N,TIME/N,NOHONIG/S,PAULA/S,AGA/S,HELP/S", arg, NULL))) PrintFault(IoErr(), (STRPTR)"BadApple");
+		else if (arg[6]) {
 			say(WHOSE
 			"\n"
-			"BadApple [STATS] [FROM seconds] [TIME seconds] [PAULA] [AGA] [HELP]\n"
+			"BadApple [STATS] [FROM seconds] [TIME seconds] [NOHONIG] [PAULA] [AGA] [HELP]\n"
 			"  STATS   at the end: pictures a second for each part of the film\n"
 			"  FROM    where to begin, 0 to 218\n"
 			"  TIME    for how long\n"
+			"  NOHONIG the processor draws, not the 3D engine\n"
 			"  PAULA   sound from Paula, also if there is AHI\n"
 			"  AGA     320x240 on AGA, drawn by the CPU, the OS switched off, also if there\n"
 			"          is a graphics card; it is taken by itself if there is none\n"
@@ -677,8 +680,9 @@ int go(void)
 			const long start = arg[1] ? *(LONG *)arg[1] : 0, secs = arg[2] ? *(LONG *)arg[2] : 0;
 			const BPTR con = wb ? Open((STRPTR)"CON:0/20/640/120/BadApple", MODE_NEWFILE) : 0, old = con ? SelectOutput(con) : 0;
 			say(WHOSE);
+			cpu = arg[3] != 0;
 			err = start < 0 || start >= FILM_SECONDS || secs < 0 ? "FROM and TIME are seconds, and the film has 219." :
-			      !(SysBase->AttnFlags & AFF_FPU40) ? "This demo needs a processor with an FPU: a 68080, or a 68040 or 68060 with its library." : run(arg[0] && !wb, start, secs, arg[3], arg[5] != 0);
+			      !(SysBase->AttnFlags & AFF_FPU40) ? "This demo needs a processor with an FPU: a 68080, or a 68040 or 68060 with its library." : run(arg[0] && !wb, start, secs, arg[4], arg[5] != 0);
 			cleanup();
 			if (con) { SelectOutput(old); Close(con); }
 			SetTaskPri((struct Task *)pr, pri);

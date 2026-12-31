@@ -2,8 +2,6 @@
 #include "engine.h"
 
 enum { MODE_16BIT = 4, MODE_CLAMP = 0x100 };
-/* The engine cuts off the low bits of 565, and the highest grey of the fewer bits is white. So half a step is added to black, and less and less above it */
-enum { BLACK = 3 << 8, WHITE = 253 << 8 };
 
 static Span *span; static u16 *row;
 static u32 white, at_; static int pitch_, from_, fine;

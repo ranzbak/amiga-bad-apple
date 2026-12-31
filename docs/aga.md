@@ -75,7 +75,7 @@ From Garden, and that from Masagin. The OS opens a screen of 320x256 in five pla
 A buffer is shown from the next vertical blank on (COP1LC), and the one that is drawn next is never the one that is seen or waits to be seen. At the end everything goes back.
 
 - An NTSC machine gets the PAL screen, if its monitor is there: 240 lines do not fit on 200.
-- **By itself:** without Picasso96, without a mode that fits, or without the 3D engine the program takes AGA, as Garden does.
+- **By itself:** without Picasso96, or without a mode that fits, the program takes AGA. With a card but without the 3D engine the CPU draws on the card (docs/cpu.md).
 - The sound is the film's track by Paula, as with `PAULA`. The module needs all four channels; here is nothing in its way.
 
 ## Memory

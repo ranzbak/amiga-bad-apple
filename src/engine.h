@@ -2,6 +2,9 @@
 #pragma once
 #include "film.h"
 
+/* A card with RGB565 cuts off the low bits, and the highest grey of the fewer bits is white. So half a step is added to black, and less and less above it */
+enum { BLACK = 3 << 8, WHITE = 253 << 8 };
+
 enum { ENGINE_MEMORY = FILM_MEMORY + 4 * FEWSPANS + 1024, ENGINE_TEXTURE = 512 };
 /* memory: ENGINE_MEMORY bytes on a multiple of 16, any memory. texture: ENGINE_TEXTURE bytes on a multiple of 64 that the engine sees. dat stays where it is as long as the film runs.
    Gives how many pictures the film has, FILM_RATE a second; 0: dat is not the file */
