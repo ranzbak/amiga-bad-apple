@@ -1,0 +1,10 @@
+# picture clocks: the CPU alone, warm, simulated by AGA=1 tools/bench/bench.sh with ACK=28, 2026-12-31, the data file of 6391600 bytes
+2805 3284448
+2523 3004437
+3154 3208434
+5515 3318036
+3145 3259727
+2090 649443
+7607 1716850
+4900 1631933
+10529 1790799

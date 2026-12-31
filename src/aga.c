@@ -19,49 +19,50 @@ const int aga_depth = DEPTH;            /* tools/agacheck.py */
 #endif
 static Buffer *to_; static Span *span; static u16 row[H + 1];
 
-/* Cell number cell of row y shows something else than d. code: as in was */
-static __attribute__((noinline)) void put(int y, int cell, const u32 *d, u32 code)
+/* The cell with this place in was, and at in the planes, shows something else than d. code: as in was */
+INLINE void put(u32 *was, int at, const u32 *d, u32 code)
 {
-	u32 *const was = to_->was + y * AGA_CELLS + cell; const u32 old = *was; const int at = y * to_->pitch + cell; int i;
+	const u32 old = *was; int i;
 	*was = code;
 	for (i = 0; i < DEPTH; i++) if ((old | code) >= AGA_NEW || (old ^ code) >> i & 1) { to_->plane[i][at] = d[i]; to_->longs++; }
 }
-static __attribute__((noinline)) void put_plain(int y, int cell, u32 l) { u32 d[DEPTH]; int i; for (i = 0; i < DEPTH; i++) d[i] = -(l >> i & 1); put(y, cell, d, l); }
+static __attribute__((noinline)) void put_plain(u32 *was, int at, u32 l) { u32 d[DEPTH]; int i; for (i = 0; i < DEPTH; i++) d[i] = -(l >> i & 1); put(was, at, d, l); }
 /* a cell of pixels, four in a long */
-static __attribute__((noinline)) void put_pixels(int y, int cell, const u32 *c)
+static __attribute__((noinline)) void put_pixels(u32 *was, int at, const u32 *c)
 {
-	u32 d[8], to[8], h = 0; const u32 was = to_->was[y * AGA_CELLS + cell]; int i;
+	u32 d[8], to[8], h = 0; int i;
 	for (i = 1; i < 8 && c[i] == c[0]; i++) ;
-	if (i == 8 && c[0] == fours[aga_greys[c[0] & 255]]) { if (was != (c[0] & 255)) put_plain(y, cell, c[0] & 255); return; }
+	if (i == 8 && c[0] == fours[aga_greys[c[0] & 255]]) { if (*was != (c[0] & 255)) put_plain(was, at, c[0] & 255); return; }
 	for (i = 0; i < 8; i++) d[i] = u4((const u8 *)(c + i));
 	c2p32(d);
 	for (i = 0; i < 8; i++) to[c2p_plane[i]] = d[i];
 	for (i = 0; i < DEPTH; i++) h = (h ^ to[i]) * 0x9e3779b1 + (h >> 15);
 	h |= 0x80000000;                        /* tells it from a colour */
 	TALLY(aga_mixed, 1);
-	if (was != h) put(y, cell, to, h);
+	if (*was != h) put(was, at, to, h);
 }
 /* Rows of spans. The cells that lie in a span of one colour are done as they are; for the others there are bytes first */
 static void part(int from, int to)
 {
 	static u32 room[AGA_W / 4 + 1]; u8 *const line = (u8 *)room; typedef u32 __attribute__((may_alias, aligned(1))) Four;
-	const Span *s = span; const u32 *was = to_->was + from * AGA_CELLS; int y;
-	for (y = from; y < to; y++, was += AGA_CELLS) {
+	const Span *s = span; u32 *was = to_->was + from * AGA_CELLS; int y, at = from * to_->pitch;
+	for (y = from; y < to; y++, was += AGA_CELLS, at += to_->pitch) {
 		const Span *const end = span + row[y + 1]; int x = 0, cell = 0, next = AGA_CELL;       /* next: where the cell ends */
 #define FILL(stop) do { u8 *q = line + x, *const last = line + (stop); while (q < last) { *(Four *)q = four; q += 4; } } while (0)      /* up to three too many: the next ones come over them */
-#define PIXELS() (put_pixels(y, cell, room + cell * (AGA_CELL / 4)), cell++, next += AGA_CELL)
+#define PIXELS() (put_pixels(was + cell, at + cell, room + cell * (AGA_CELL / 4)), cell++, next += AGA_CELL)
 		while (s != end) {
-			const Span p = *s++; int n = p >> 16 & 127;
-			if (n) {
-				u32 grey = p & 0xff800000; const u32 step = p << 16; u8 *q = line + x;
+			const Span p = *s++;
+			if (p & 127 << 16) {
+				const int n = p >> 16 & 127; const u32 step = p << 16; u32 grey = p & 0xff800000, k = grey >> 24; u8 *q = line + x, *const last = q + n;
 				x += n; TALLY(aga_pixels, n);
-				do { *q++ = level[grey >> 24]; grey += step; } while (--n);     /* it goes round: two pixels side by side can be black and white */
+				/* the next pixel's place in the table while this one is looked up: so nothing waits. It goes round: two pixels side by side can be black and white */
+				do { const u32 this = k; grey += step; k = grey >> 24; *q++ = level[this]; } while (q != last);
 				while (x >= next) PIXELS();
 			} else {
 				const u32 four = fours[p >> 24]; const int stop = x + (p & 0xffff);
 				if (stop >= next) {
 					if (x > next - AGA_CELL) { FILL(next); PIXELS(); }
-					for (; stop >= next; cell++, next += AGA_CELL) if (was[cell] != (four & 255)) put_plain(y, cell, four & 255);
+					for (; stop >= next; cell++, next += AGA_CELL) if (was[cell] != (four & 255)) put_plain(was + cell, at + cell, four & 255);
 					x = next - AGA_CELL;
 				}
 				FILL(stop); x = stop;
