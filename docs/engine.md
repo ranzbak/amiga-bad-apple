@@ -32,3 +32,13 @@ All else (texture, mode, colour) is written once for each part.
 
 The engine cuts light off to 5 and 6 bits a colour; so greys go from 3 to 253 instead of 0 to 255, which makes the cut a rounding. The light is 16 bits and goes round at the end: no span but one of two pixels may go there (`tests/broken_test.c` looks).
 
+## 50 of 60
+The film has 60 pictures a second and we show 50, each the nearest one of the film's. So every sixth is left out, and ten times a second a step is twice as long as the others.
+
+How much that is, measured on the film (1879 pairs of pictures, 2026-12-31; how far edges go = the area that changes / the length of the edges):
+- An edge goes 1.9 pixels from one picture of the film to the next in the middle, over 6.5 in the fastest tenth of the film.
+- A picture of ours is up to 0.4 pictures early or late. So an edge is 0.8 pixels from where even motion would have it in the middle, and 2.6 in the fastest tenth.
+- From step to step the change differs by 3 % in the film, and by 15 % in ours.
+
+By these figures slow and middling motion hides it, and fast smooth motion (the pans, the spinning yin and yang at 209 s) may show a slight tremble at 10 Hz. **Whether the eye minds has to be judged on the board** or on another screen that runs at 50 or 100 Hz: a PC's screen at 60 Hz makes a tremble of its own out of `side50.mp4`.
+If it is minded, `tools/vector.c` can mix the two pictures of the film that are nearest before it looks for outlines. The Amiga needs nothing new for it: softer edges are the same ramps, but where an edge goes more than some four pixels it would become a double image, with more ramps. Not built.
