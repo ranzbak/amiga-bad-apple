@@ -16,7 +16,7 @@
    Two different cells with the same hash of 31 bits would leave 32 pixels of an old picture until the next change there; it would be seen by chance only.
 4. A picture that comes late is left out. The next one is compared with what its buffer really has, so it does not matter which ones were left out.
 
-What was tried for step 2, picture 2523 (a smear, 1425 cells of more than one colour), all of the picture, simulated: every place where the colour changes inverts the rest of its cell in five planes, 3.49 M clocks; the same on eight pixels at a time in one long, 3.74 M; that in two steps, 3.44 M; bytes and then planes, 2.98 M. So it is the bytes.
+What was tried for step 2, picture 2523 (a smear, 1425 cells of more than one colour), all of the picture, simulated: every place where the colour changes inverts the rest of its cell in five planes, 3.49 M clocks; the same on eight pixels at a time in one long, 3.74 M; that in two steps, 3.44 M; bytes and then planes, 2.98 M. So it is the bytes. Then the cells and the loop for the ramps were made quicker by looking at where the clocks go.
 
 ## Planes
 Counted and measured on all 10,973 pictures (`make planes`): the difference to the film made as small, and KB to chip RAM a picture at 50 a second with three buffers. The greys of each palette are those that make the squared error least, an error in the dark counting more; black and white are always there.
@@ -45,4 +45,4 @@ A buffer is shown from the next vertical blank on (COP1LC), and the one that is 
 - The sound is the film's track by Paula, as with `PAULA`. The module needs all four channels; here is nothing in its way.
 
 ## Memory
-Counted: 17 MB of fast RAM (the film 6.4, the sound 9.7, tables and lists) and 0.15 MB of chip RAM (three screens of 51 KB, the sound's rings, three copper lists); the program asks for 200 KB of chip RAM before it begins.
+Counted: 17 MB of fast RAM (the film 6.4, the sound 9.7, tables and lists) and 0.18 MB of chip RAM (three screens of 51 KB, the sound's rings of 17 KB, three copper lists); the program asks for 200 KB of chip RAM before it begins.
