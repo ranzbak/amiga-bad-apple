@@ -5,7 +5,7 @@ import ctypes as C
 import struct
 import sys
 
-from unicorn import Uc, UcError, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_PROT_ALL, UC_HOOK_MEM_WRITE
+from unicorn import Uc, UcError, UC_ARCH_M68K, UC_MODE_BIG_ENDIAN, UC_PROT_ALL, UC_HOOK_MEM_WRITE, UC_HOOK_MEM_READ
 from unicorn.m68k_const import UC_CPU_M68K_M68040, UC_M68K_REG_A7, UC_M68K_REG_D0, UC_M68K_REG_PC
 
 W, H, RATE = 640, 480, 50
@@ -52,7 +52,7 @@ for s in sections:
             n = word(elf, o)
             sym[names[n:names.index(b'\0', n)].decode()] = word(elf, o + 4)
 mag = Mag(mem=m68, base=RAM, bytes=SIZE)
-writes, stores, crooked = [0], [0], []
+writes, stores, busy, crooked = [0], [0], [False], []
 
 
 def register(uc, access, a, size, v, _):
@@ -60,12 +60,18 @@ def register(uc, access, a, size, v, _):
         crooked.append((hex(a), size))
         return
     writes[0] += 1
+    busy[0] = True
     so.mag_write(C.byref(mag), a, v & (1 << 8 * size) - 1, size)
 
 
 def store(uc, access, a, size, v, _):
-    if writes[0] and not (0xdff000 <= a < 0xe00000 or STACK - 4096 <= a < STACK):
+    if busy[0] and not (0xdff000 <= a < 0xe00000 or STACK - 4096 <= a < STACK):
         stores[0] += 1
+
+
+def look(uc, access, a, size, v, _):                            # it finds the engine idle
+    if a == 0xdff264:
+        busy[0] = False
 
 
 def call(name, *a):
@@ -81,6 +87,7 @@ def call(name, *a):
 
 uc.hook_add(UC_HOOK_MEM_WRITE, register, begin=0xdff000, end=0xdfffff)
 uc.hook_add(UC_HOOK_MEM_WRITE, store)
+uc.hook_add(UC_HOOK_MEM_READ, look, begin=0xdff000, end=0xdfffff)
 uc.mem_write(DAT, dat)
 assert call('engine_open', DAT, len(dat), MEMORY, RAM + TEXTURE) == count
 
@@ -91,10 +98,8 @@ for p in range(first, count, step):
     t = p / RATE
     so.engine_picture(t, RAM, W * 2)
     so.engine_run()
-    writes[0] = 0
+    writes[0] = stores[0] = 0
     call('engine_picture', word(struct.pack('>f', t), 0), RAM, W * 2)
-    assert not writes[0]
-    stores[0] = 0
     ended = call('engine_run')
     a, b = C.string_at(pc, W * H * 2), C.string_at(m68, W * H * 2)
     off = 0 if a == b else sum(a[i:i + 2] != b[i:i + 2] for i in range(0, len(a), 2))

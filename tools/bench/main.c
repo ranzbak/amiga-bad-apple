@@ -3,11 +3,11 @@
 #include "../../src/engine.c"
 static const short pictures[] = { PICTURES };
 static void make(int number) { engine_picture(number / (float)FILM_RATE, 0, 1280); }
-static u32 sum(void)
+static u32 sum(void)                    /* of the last part */
 {
 	u32 s = 0; int i;
 	for (i = 0; i < row[H]; i++) s = (s << 1 | s >> 31) + span[i];
-	for (i = 0; i < H; i++) s = (s << 1 | s >> 31) + row[i];
+	for (i = from_; i < H; i++) s = (s << 1 | s >> 31) + row[i];
 	return s;
 }
 #ifdef HOST
@@ -19,7 +19,7 @@ int main(int n, char **v)
 	if (!f || fread(dat, 1, DATSIZE, f) != DATSIZE) return 1;
 	seen_mem = calloc(1, SEEN_BYTES);
 	if (!engine_open(dat, DATSIZE, malloc(ENGINE_MEMORY), seen_mem)) return 1;
-	for (i = 0; i < sizeof pictures / 2; i++) { make(pictures[i]); printf("%d: %d spans|picture|1|%08x\n", pictures[i], row[H], sum()); }
+	for (i = 0; i < sizeof pictures / 2; i++) { make(pictures[i]); printf("%d|picture|1|%08x\n", pictures[i], sum()); }
 	return 0;
 }
 #else

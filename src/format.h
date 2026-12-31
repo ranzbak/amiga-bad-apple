@@ -1,6 +1,6 @@
 /* The data file, as the player reads it and tools/pack.c writes it: docs/data.md */
 #pragma once
-enum { MAGIC = 0x42414431, LOOK = 12,           /* "BAD1"; the longest code */
+enum { MAGIC = 0x42414431, LOOK = 11,           /* "BAD1"; the longest code */
 	BIG = 12,                               /* classes of numbers: 0, 1, 2-3, 4-7 ... up to 2047, without the sign */
 	CORNERS = 4 * BIG * BIG + 2, C_END = CORNERS - 2, C_CLOSE,      /* a corner: across + BIG * (down + BIG * signs); or the outline ends, or goes back to its start */
 	STARTS = BIG + 2, S_ON = BIG, S_LAST,   /* an outline begins so far under the one before; at the end of the one before; or there is none */
