@@ -1,0 +1,25 @@
+Bad Apple!! for the Amiga
+
+Bad Apple!! comes from ZUN's game Lotus Land Story (Touhou Project). The song is the arrangement by
+Masayoshi Minoshima (Alstroemeria Records), sung by nomico; the shadow film is by Anira and those who
+drew with them. Amiga port by Kloot for Ranzbak (2026), made without the original authors and not
+endorsed by them. Mistakes in this version are ours. Not to be passed on: the film and the song are
+not ours to give.
+
+badapple.dat (the film) and badapple.snd (the sound) belong beside the program.
+
+Needs a processor with an FPU, made for the 68080 of the OpenAARS board; the board's 3D engine
+(compatible with Maggie 3D); Picasso96 with a 640x480 mode of 16 bits; and 50 MB of memory.
+Sound through AHI (Toccata), 16 bits, or from Paula, 8 bits. With 20 MB of memory it is Paula.
+
+BadApple [STATS] [FROM seconds] [TIME seconds] [PAULA] [HELP]
+  STATS  at the end: pictures a second for each part of the film, and where the time went
+  FROM   where to begin, 0 to 218
+  TIME   for how long
+  PAULA  sound from Paula, also if there is AHI
+  HELP   shows these options and ends
+
+F1 shows or hides the pictures a second. Esc, F10, Ctrl-C or a mouse button end the film.
+
+Warning: the picture jumps between black and white, at times quickly, and up to twice a second there
+and back.

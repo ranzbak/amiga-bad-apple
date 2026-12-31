@@ -9,3 +9,7 @@
 - A side by side film with sound, original left, ours right: `~/.cache/badapple/side.mp4`.
 - `FROM` any second within 0.1 s of work on the board (calculated).
 - A test with sanitizers over pictures of all parts, and one that a broken file does not crash the player.
+
+## Interface stands
+2026-12-31. `src/film.h` (rows of spans for whoever draws them; `src/film_half.c`: the same at 320x240), `src/engine.h` (open, picture, run) and the format of docs/data.md do not change any more, unless a fault turns up. The figures in both documents and the data file itself still do.
+**For B03:** `engine_picture()` already draws a crowded picture's upper rows, so the buffer has to be free before it, not only before `engine_run()`.
