@@ -1,7 +1,7 @@
 # The program for the Amiga, its sound and its packages. The Makefile brings the compiler and its flags
 # make amiga          build/BadApple
 # make dist           build/badapple.zip, all of it, and build/badapple-program.zip, the program and its ReadMe
-# make dist DAT=file  with a data file that is made already, instead of an hour of making it
+# make dist DAT=file  with a data file that is made already, instead of half an hour of making it
 DAT = build/badapple.dat
 amiga: build/BadApple
 build/badapple.elf: src/amiga.c src/film.c src/engine.c src/mem.c $(HEADERS) | build
