@@ -79,3 +79,4 @@ build:
 
 .PHONY: all film test check costs flags
 .DELETE_ON_ERROR:
+include music.mk amiga.mk
