@@ -7,23 +7,33 @@ The film, the song, and whatever is made of them (data file, module, samples, pa
 
 ## State
 The film runs from start to end with sound in the emulator: Picasso96 at 640x480, drawn by the 3D engine or, without one, by the CPU, 50 pictures a second at most. **It has not been on the board yet**, so nothing is known of its speed there.
-AGA and the song as a module are to come: [plan/](plan/README.md). How it works: [docs/design.md](docs/design.md), [docs/engine.md](docs/engine.md), [docs/cpu.md](docs/cpu.md), [docs/music.md](docs/music.md).
+AGA and the song as a module are to come: [plan/](plan/README.md). How it works: [docs/design.md](docs/design.md), [docs/data.md](docs/data.md) (the film as outlines), [docs/engine.md](docs/engine.md) (drawing, and what a picture costs), [docs/cpu.md](docs/cpu.md) (without the engine), [docs/music.md](docs/music.md).
 
 ## Build
 Debian or Ubuntu. The compiler for the Amiga (GCC for m68k, elf2hunk) is in the VS Code extension "Amiga C/C++" by Bartman/Abyss; the Makefile finds it in `~/.vscode/extensions`:
 
-    sudo apt install make gcc git ffmpeg zip unzip python3 python3-numpy
+    sudo apt install make gcc git ffmpeg zip unzip python3 python3-numpy python3-scipy python3-venv
     code --install-extension BartmanAbyss.amiga-debug
 
-The film is not in this repository: a copy of "[HD_60FPS] Bad Apple!! [Shadow Art PV]" (960x720, 60 pictures a second, with sound) has to be there as `~/.cache/badapple/film.mp4`. Then
+The film is not in this repository and must not be put there. Have it as `~/.cache/badapple/film.mp4` (960x720, 60 pictures a second, 219.5 s, with its sound); then
 
     make -j2 dist
 
-makes `build/badapple.zip` (14 MB): the drawer `BadApple` with the program, `badapple.dat` (the film), `badapple.snd` (its track), ReadMe and icon; and `build/badapple-program.zip` (17 KB), the program and ReadMe alone, to unpack over it later. Most of the time, about half an hour, goes into `badapple.dat`. With one that is made already it takes seconds:
+makes `build/badapple.zip` (14 MB): the drawer `BadApple` with the program, `badapple.dat` (the film), `badapple.snd` (its track), ReadMe and icon; and `build/badapple-program.zip` (17 KB), the program and ReadMe alone, to unpack over it later. With a `badapple.dat` that is made already it takes seconds:
 
     make dist DAT=../bad-apple-video/build/badapple.dat
 
-`make amiga` builds the program alone, `make test` is the quick test.
+`make amiga` builds the program alone, and `make -j2` the film's data. That writes the film as 4 GB of greys to `~/.cache/badapple/work`, once, and makes `build/badapple.dat` of them, the data that the Amiga gets: half an hour on two cores.
+
+    make film
+
+makes `~/.cache/badapple/side.mp4`, the film on the left and ours on the right, and `side50.mp4`, the same at the 50 pictures a second that the board shows; ten minutes.
+
+`make test` takes half a minute. `make check` compares every picture with the film, a quarter of an hour. Both run the 68k code in an emulator of the CPU, a module of python:
+
+    mkdir -p ~/.cache/asd-meta && python3 -m venv ~/.cache/asd-meta/venv && ~/.cache/asd-meta/venv/bin/pip install unicorn
+
+`make costs` says what each picture costs the Amiga. Its clocks come from `tools/bench/bench.sh`, which needs the simulated AP68080 core: `make -f tools/bench/bench.mk build/sim.path` in Masagin makes one, and `build/sim.path` here has to hold its path.
 
 ## Run
 Unpack the zip, then a click on the icon, or in a shell

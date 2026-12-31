@@ -9,14 +9,24 @@
 
 enum { GLOW = 99 * FILM_RATE, GLOW_END = 111 * FILM_RATE };     /* the moon: its glow stands there for seconds, so that its steps would be seen */
 /* Millions of the Amiga's clocks for a picture, estimated, tools/costs.py has better ones: a picture ought to stay below SMOOTH, 1/50 s, if up to WORTH times the BITS do it; and has to stay below MOST, 1/25 s. Both with some room */
-static const float SMOOTH = 2.2f, MOST = 4.3f, WORTH = 2.3f;
+static const float SMOOTH = 2.2f, MOST = 4.2f, WORTH = 3;
 enum { N = W * H, MOSTPOINTS = 4 * N, MOSTCORNERS = 65536, MOSTCHAINS = 16384 };
 static float BITS;
+enum { SPARK = 5 };                     /* so much more counts a spark that is alone in the dark: the eye finds it at once */
 #define CORNER (12 * BITS)              /* about what a corner takes, an outline without its corners, and a pixel more of outline */
 #define OUTLINE (24 * BITS)
 #define LENGTH (1.2f * BITS)
 
 static u8 film[N], sharp[N];
+/* The eye sees small steps in the dark, where nothing bright is near: so they count for more. */
+static float heavy[N];                  /* for a squared error at a pixel */
+static float in_the_dark(float brightest) { return brightest < 64 ? 20 - brightest * (19 / 64.f) : 1; }
+static void weigh(void)
+{
+	enum { FAR = 6 }; static u8 most[N]; int x, y, k;
+	for (y = 0; y < H; y++) for (x = 0; x < W; x++) { int m = 0; for (k = x < FAR ? -x : -FAR; k <= FAR && x + k < W; k++) if (film[y * W + x + k] > m) m = film[y * W + x + k]; most[y * W + x] = m; }
+	for (y = 0; y < H; y++) for (x = 0; x < W; x++) { int m = 0; for (k = y < FAR ? -y : -FAR; k <= FAR && y + k < H; k++) if (most[(y + k) * W + x] > m) m = most[(y + k) * W + x]; heavy[y * W + x] = in_the_dark(m); }
+}
 static int area[N]; static double sum[N], size[N];
 
 /* ------------------------------------------------------------------ areas */
@@ -48,7 +58,7 @@ static Border border(int a, int b) { return (Border){ a < b ? a : b, a < b ? b :
 /* Puts together areas as long as that costs less error than their border costs bits, the cheapest first */
 static void make_areas(void)
 {
-	static Border list[2 * N]; static int with[N]; static float cost[N]; int i, k, n = 0; float limit;
+	static Border list[2 * N]; static int with[N], beside[N]; static float cost[N]; int i, k, n = 0; float limit;
 #define ALIKE(i, j) (sharp[i] + 4 >> 3 == sharp[j] + 4 >> 3)
 	for (i = 0; i < N; i++) area[i] = i, sum[i] = size[i] = 0;
 	for (i = 0; i < N; i++) { if (i % W && ALIKE(i, i - 1)) area[find(i)] = find(i - 1); if (i >= W && ALIKE(i, i - W)) area[find(i)] = find(i - W); }
@@ -62,10 +72,12 @@ static void make_areas(void)
 		qsort(list, n, sizeof *list, by_areas);
 		for (i = 0; i < n; i++) if (m && list[m - 1].a == list[i].a && list[m - 1].b == list[i].b) list[m - 1].length += list[i].length; else list[m++] = list[i];
 		n = m;
-		for (i = 0; i < n; i++) cost[list[i].a] = cost[list[i].b] = 1e30f;
+		for (i = 0; i < n; i++) cost[list[i].a] = cost[list[i].b] = 1e30f, beside[list[i].a] = beside[list[i].b] = 0;
+		for (i = 0; i < n; i++) beside[list[i].a]++, beside[list[i].b]++;
 		for (i = 0; i < n; i++) {
 			const int a = list[i].a, b = list[i].b; const double d = sum[a] / size[a] - sum[b] / size[b];
-			const float c = d * d * size[a] * size[b] / (size[a] + size[b]) / (list[i].length * LENGTH + OUTLINE);
+			float c = d * d * size[a] * size[b] / (size[a] + size[b]) / (list[i].length * LENGTH + OUTLINE);
+			for (k = 0; k < 2; k++) { const int s = k ? b : a, on = k ? a : b; if (size[s] < 60 && beside[s] == 1 && size[on] > 2000 && sum[on] < 32 * size[on] && fabs(d) > 24) c *= SPARK; }
 			if (c < cost[a]) cost[a] = c, with[a] = b;
 			if (c < cost[b]) cost[b] = c, with[b] = a;
 		}
@@ -127,11 +139,11 @@ static float end_(int keep)
 {
 	float less = 0; int y, x;
 	for (y = top; y <= bottom; y++) {
-		float v = 0, by[W]; const int from = low[y]; int to = high[y]; float *const now = drawn + y * W; const u8 *const f = film + y * W;
+		float v = 0, by[W]; const int from = low[y]; int to = high[y]; float *const now = drawn + y * W; const u8 *const f = film + y * W; const float *const often = heavy + y * W;
 		for (x = from; x < to; x++) { v += from_here[y][x]; by[x] = v + change[y][x]; from_here[y][x] = change[y][x] = 0; }
 		v += from_here[y][to]; from_here[y][to] = 0;
 		if (fabsf(v) > .01f) for (; to < W; to++) by[to] = v;
-		for (x = from; x < to; x++) less += square_off(now[x], f[x]) - square_off(now[x] + by[x], f[x]);
+		for (x = from; x < to; x++) less += (square_off(now[x], f[x]) - square_off(now[x] + by[x], f[x])) * often[x];
 		if (keep) for (x = from; x < to; x++) now[x] += by[x];
 	}
 	begin();
@@ -178,7 +190,7 @@ static Point where(int x, int y, int d, float half)
 static int corner_of[(W + 1) * (H + 1)];
 static int new_corner(Point p) { const Corner c = { lrintf(2 * p.x), lrintf(2 * p.y) }; if (ncorners == MOSTCORNERS) exit(3); corner[ncorners] = c; return ncorners++; }
 /* fewer points: the least squared error, an even move of an edge by one pixel counts as much as the step of its greys, and corners */
-static void straighten(const Point *p, int n, float grey, int closed, int first, int last, Chain *c)
+static void straighten(const Point *p, int n, float grey /* squared */, int closed, int first, int last, Chain *c)
 {
 	static double sx[MOSTPOINTS], sy[MOSTPOINTS], xx[MOSTPOINTS], yy[MOSTPOINTS], xy[MOSTPOINTS], cost[MOSTPOINTS]; static int from[MOSTPOINTS], k[MOSTPOINTS]; int i, j, m = 0;
 	sx[0] = sy[0] = xx[0] = yy[0] = xy[0] = 0;
@@ -188,7 +200,7 @@ static void straighten(const Point *p, int n, float grey, int closed, int first,
 		if (q && l < 1e-6) continue;
 		if (q) {
 			const double ax = p[j].x, ay = p[j].y, X = sx[i] - sx[j + 1], Y = sy[i] - sy[j + 1];
-			e = (dy * dy * (xx[i] - xx[j + 1] - 2 * ax * X + q * ax * ax) - 2 * dx * dy * (xy[i] - xy[j + 1] - ax * Y - ay * X + q * ax * ay) + dx * dx * (yy[i] - yy[j + 1] - 2 * ay * Y + q * ay * ay)) / l * grey * grey;
+			e = (dy * dy * (xx[i] - xx[j + 1] - 2 * ax * X + q * ax * ax) - 2 * dx * dy * (xy[i] - xy[j + 1] - ax * Y - ay * X + q * ax * ay) + dx * dx * (yy[i] - yy[j + 1] - 2 * ay * Y + q * ay * ay)) / l * grey;
 		}
 		if (cost[j] + e + CORNER / 3 < cost[i]) cost[i] = cost[j] + e + CORNER / 3, from[i] = j;
 		if (e > 8 * CORNER) break;
@@ -221,7 +233,7 @@ static void walk(int x, int y, int d, int closed)
 	}
 	if (nchains == MOSTCHAINS) exit(3);
 	c->closed = closed; c->a = a; c->b = b; c->soft = 0; nchains++;
-	straighten(p, n, grey_of(c), closed, first, last, c);
+	straighten(p, n, grey_of(c) * grey_of(c) * in_the_dark((level_of(a) > level_of(b) ? level_of(a) : level_of(b)) * (255 / 31.f)), closed, first, last, c);
 }
 
 /* ------------------------------------------------------------------ better ones */
@@ -318,7 +330,7 @@ static void put(int v) { putchar(v >> 8 & 255); putchar(v & 255); }
 static float outlines(void)
 {
 	int x, y, d, i, c, n, rows = 0, corners = 0;
-	sharpen(); make_areas();
+	sharpen(); weigh(); make_areas();
 	for (i = 0; i < N; i++) if (area[i] == i) level[i] = lrint(sum[i] / size[i] * 31 / 255);
 	{ int on[32] = { 0 }; for (y = 0; y < H; y++) on[level[area[y * W]]]++; for (base = i = 0; i < 32; i++) if (on[i] > on[base]) base = i; }
 	memset(walked, 0, sizeof walked); memset(corner_of, -1, sizeof corner_of); ncorners = nat = nchains = 0; begin();
