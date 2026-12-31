@@ -1,3 +1,5 @@
+Waits for: the board (B08)
+
 # B02 The Honig 3D engine draws it
 
 **Goal:** the rows of B01 as runs of the engine, straight into a buffer on the card. Needs B01's code that unpacks.

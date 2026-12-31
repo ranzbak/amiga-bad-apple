@@ -1,3 +1,5 @@
+Waits for: the board (B08)
+
 # B01 The film as lines of grey
 
 **Goal:** a converter on the PC that turns the film into one data file, and the player's code (C, runs on PC and 68k) that unpacks a picture into rows of points. docs/design.md, "The picture".
