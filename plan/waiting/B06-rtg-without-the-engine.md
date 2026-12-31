@@ -1,3 +1,5 @@
+Waits for: the board (B08), and whether anybody minds the 5 s under 25 pictures a second there; if so: half resolution for those pictures
+
 # B06 RTG without the engine
 
 **Goal:** `NOHONIG`, and by itself where there is no engine: the CPU writes the rows to the card, only what changed since this buffer's last picture. Needs B02, B03. Garden's E04 needs the same: make it so that it can be taken.
